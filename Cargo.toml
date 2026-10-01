@@ -12,6 +12,8 @@ wasm-bindgen-futures = "0.4" # run async
 gloo-net = "0.6" # for HTTP call
 serde = { version = "1", features = ["derive"] } # deserialzartion of Overpass response
 serde_json = "1"
+wgpu = { version = "30.0.1", features = ["webgl"] }
+thiserror = "2.0.21"
 
 [dependencies.web-sys]
 version = "0.3"
