@@ -7,12 +7,17 @@ pub type Result<T, E = Error> = std::result::Result<T, E>;
 pub enum Error {
     #[error("invalid GeoJSON: {0}")]
     Json(#[from] serde_json::Error),
-    #[error("map contains no drawable levels")]
-    EmptyMap,
     #[error(
-        "map has levels but no coordinates (check that geometry uses [lon, lat] arrays)"
+        "levels found but no coordinates could be read: {features} feature(s), \
+         {with_geometry} with geometry, {polygons} Polygon(s); coordinates must be [lon, lat] arrays"
     )]
-    NoPoints,
+    NoCoordinates {
+        features: usize,
+        with_geometry: usize,
+        polygons: usize,
+    },
+    #[error("map contains no drawable geometry")]
+    EmptyMap,
     #[error(
         "no usable level: found {levels} level feature(s) among {features} feature(s); \
          a level needs an `id` and an integer `properties.ordinal`"

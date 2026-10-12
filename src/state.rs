@@ -61,7 +61,7 @@ impl State {
     }
 
     pub fn set_indoor(&mut self, indoor: &Indoor) -> Result<()> {
-        let origin = geo::center_of(indoor.points()).ok_or(Error::NoPoints)?;
+        let origin = geo::center_of(indoor.points()).ok_or(Error::EmptyMap)?;
         let projection = Projection::centered_on(origin);
         let mesh = Mesh::build(indoor, &projection)?;
 
@@ -80,12 +80,11 @@ impl State {
 
     pub fn set_level(&mut self, ordinal: i32) -> Result<()> {
         if !self.levels.contains(&ordinal) {
-            Err(Error::UnknownLevel(ordinal))
-        } else {
-            self.level = ordinal;
-            self.redraw();
-            Ok(())
+            return Err(Error::UnknownLevel(ordinal));
         }
+        self.level = ordinal;
+        self.redraw();
+        Ok(())
     }
 
     pub fn center_on(
