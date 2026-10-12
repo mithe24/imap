@@ -111,42 +111,45 @@ fn polygon_points(polygon: &Polygon) -> impl Iterator<Item = LatLon> + '_ {
     polygon.rings.iter().flat_map(|ring| ring.iter().copied())
 }
 
-fn latlon(position: &[f64]) -> Option<LatLon> {
-    match position {
-        [lon, lat, ..] => Some(LatLon {
-            lat: *lat,
-            lon: *lon,
-        }),
-        _ => None,
-    }
+fn position(value: &Value) -> Option<LatLon> {
+    let pair = value.as_array()?;
+    Some(LatLon {
+        lon: pair.first()?.as_f64()?,
+        lat: pair.get(1)?.as_f64()?,
+    })
 }
 
-fn line(positions: &[Position]) -> Box<[LatLon]> {
-    positions.iter().filter_map(|p| latlon(p)).collect()
+fn items<'a, T>(value: &'a Value, read: impl Fn(&'a Value) -> T) -> Box<[T]> {
+    value
+        .as_array()
+        .map(|array| array.iter().map(read).collect())
+        .unwrap_or_default()
 }
 
-fn polygon(rings: &[Ring]) -> Polygon {
+fn line(value: &Value) -> Box<[LatLon]> {
+    value
+        .as_array()
+        .map(|array| array.iter().filter_map(position).collect())
+        .unwrap_or_default()
+}
+
+fn polygon(value: &Value) -> Polygon {
     Polygon {
-        rings: rings.iter().map(|r| line(r)).collect(),
+        rings: items(value, line),
     }
 }
 
 impl Geometry {
     fn polygons(&self) -> Box<[Polygon]> {
-        match self {
-            Self::Polygon(rings) => Box::new([polygon(rings)]),
-            Self::MultiPolygon(polygons) => {
-                polygons.iter().map(|p| polygon(p)).collect()
-            }
+        match &*self.kind {
+            "Polygon" => Box::new([polygon(&self.coordinates)]),
+            "MultiPolygon" => items(&self.coordinates, polygon),
             _ => Box::default(),
         }
     }
 
     fn line(&self) -> Option<Box<[LatLon]>> {
-        match self {
-            Self::LineString(positions) => Some(line(positions)),
-            _ => None,
-        }
+        (&*self.kind == "LineString").then(|| line(&self.coordinates))
     }
 }
 
@@ -164,7 +167,7 @@ impl Feature {
     }
 
     fn polygons(&self) -> Box<[Polygon]> {
-        self.geomeetry
+        self.geometry
             .as_ref()
             .map(Geometry::polygons)
             .unwrap_or_default()
@@ -205,7 +208,7 @@ pub fn parse<S: AsRef<str>>(files: &[S]) -> Result<Indoor> {
                     })
                     .collect(),
                 openings: on_level("opening")
-                    .filter_map(|o| o.geomeetry.as_ref()?.line())
+                    .filter_map(|o| o.geometry.as_ref()?.line())
                     .collect(),
             })
         })
@@ -219,13 +222,29 @@ pub fn parse<S: AsRef<str>>(files: &[S]) -> Result<Indoor> {
     }
     levels.sort_by_key(|l| l.ordinal);
 
-    let footprints = features
+    let footprints: Box<[Polygon]> = features
         .iter()
         .filter(|f| f.kind() == "building")
         .flat_map(|f| f.polygons().into_vec())
         .collect();
 
-    Ok(Indoor { levels, footprints })
+    let indoor = Indoor { levels, footprints };
+    if indoor.points().next().is_none() {
+        return Err(Error::NoCoordinates {
+            features: features.len(),
+            with_geometry: features
+                .iter()
+                .filter(|f| f.geometry.is_some())
+                .count(),
+            polygons: features
+                .iter()
+                .filter(|f| {
+                    f.geometry.as_ref().is_some_and(|g| &*g.kind == "Polygon")
+                })
+                .count(),
+        });
+    }
+    Ok(indoor)
 }
 
 #[cfg(test)]
