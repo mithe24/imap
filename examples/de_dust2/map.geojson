@@ -1,0 +1,1579 @@
+{
+    "type": "FeatureCollection",
+    "features": [
+        {
+            "type": "Feature",
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [
+                    [
+                        [
+                            0.000498,
+                            -0.000564
+                        ],
+                        [
+                            0.000766,
+                            -0.000564
+                        ],
+                        [
+                            0.000766,
+                            0.00069
+                        ],
+                        [
+                            0.000498,
+                            0.00069
+                        ],
+                        [
+                            0.000498,
+                            -0.000564
+                        ]
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "walkway",
+                "level_id": "level-0",
+                "name": {
+                    "en": "Long A"
+                }
+            },
+            "id": "unit-19",
+            "feature_type": "unit"
+        },
+        {
+            "type": "Feature",
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [
+                    [
+                        [
+                            0.000179,
+                            -0.000774
+                        ],
+                        [
+                            0.000404,
+                            -0.000774
+                        ],
+                        [
+                            0.000404,
+                            -0.000406
+                        ],
+                        [
+                            0.000179,
+                            -0.000406
+                        ],
+                        [
+                            0.000179,
+                            -0.000774
+                        ]
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "walkway",
+                "level_id": "level-0",
+                "name": {
+                    "en": "Outside Long"
+                }
+            },
+            "id": "unit-17",
+            "feature_type": "unit"
+        },
+        {
+            "type": "Feature",
+            "id": "level-0",
+            "feature_type": "level",
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [
+                    [
+                        [
+                            -0.000871,
+                            -0.000882
+                        ],
+                        [
+                            0.000871,
+                            -0.000882
+                        ],
+                        [
+                            0.000871,
+                            0.001325
+                        ],
+                        [
+                            -0.000871,
+                            0.001325
+                        ],
+                        [
+                            -0.000871,
+                            -0.000882
+                        ]
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "unspecified",
+                "ordinal": 0,
+                "outdoor": false,
+                "short_name": {
+                    "en": "Ground"
+                },
+                "level_id": "level-0"
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "level-1",
+            "feature_type": "level",
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [
+                    [
+                        [
+                            -0.000871,
+                            -0.000882
+                        ],
+                        [
+                            0.000871,
+                            -0.000882
+                        ],
+                        [
+                            0.000871,
+                            0.001325
+                        ],
+                        [
+                            -0.000871,
+                            0.001325
+                        ],
+                        [
+                            -0.000871,
+                            -0.000882
+                        ]
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "unspecified",
+                "ordinal": 1,
+                "outdoor": false,
+                "short_name": {
+                    "en": "Ground"
+                },
+                "level_id": "level-1"
+            }
+        },
+        {
+            "type": "Feature",
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [
+                    [
+                        [
+                            0.000044,
+                            -0.000348
+                        ],
+                        [
+                            0.000174,
+                            -0.000348
+                        ],
+                        [
+                            0.000174,
+                            0.000026
+                        ],
+                        [
+                            0.00039,
+                            0.000027
+                        ],
+                        [
+                            0.00039,
+                            0.000204
+                        ],
+                        [
+                            0.000174,
+                            0.000204
+                        ],
+                        [
+                            0.000044,
+                            0.000204
+                        ],
+                        [
+                            0.000044,
+                            -0.000348
+                        ]
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "walkway",
+                "level_id": "level-1",
+                "name": {
+                    "en": "Catwalk"
+                }
+            },
+            "id": "unit-6",
+            "feature_type": "unit"
+        },
+        {
+            "type": "Feature",
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [
+                    [
+                        [
+                            -0.000135,
+                            -0.000538
+                        ],
+                        [
+                            0.000045,
+                            -0.000538
+                        ],
+                        [
+                            0.000045,
+                            0.000023
+                        ],
+                        [
+                            -0.000135,
+                            0.000023
+                        ],
+                        [
+                            -0.000135,
+                            -0.000538
+                        ]
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "walkway",
+                "level_id": "level-0",
+                "name": {
+                    "en": "Mid"
+                }
+            },
+            "id": "unit-6",
+            "feature_type": "unit"
+        },
+        {
+            "type": "Feature",
+            "id": "unit-1",
+            "feature_type": "unit",
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [
+                    [
+                        [
+                            -0.000296,
+                            -0.000836
+                        ],
+                        [
+                            0.00018,
+                            -0.000836
+                        ],
+                        [
+                            0.00018,
+                            -0.000538
+                        ],
+                        [
+                            -0.000296,
+                            -0.000538
+                        ],
+                        [
+                            -0.000296,
+                            -0.000836
+                        ]
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "room",
+                "level_id": "level-0",
+                "name": {
+                    "en": "T Spawn"
+                }
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "unit-2",
+            "feature_type": "unit",
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [
+                    [
+                        [
+                            -0.000135,
+                            0.000547
+                        ],
+                        [
+                            0.000225,
+                            0.000547
+                        ],
+                        [
+                            0.000225,
+                            0.000837
+                        ],
+                        [
+                            -0.000135,
+                            0.000837
+                        ],
+                        [
+                            -0.000135,
+                            0.000547
+                        ]
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "room",
+                "level_id": "level-0",
+                "name": {
+                    "en": "CT Spawn"
+                }
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "unit-3",
+            "feature_type": "unit",
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [
+                    [
+                        [
+                            0.000407,
+                            0.000688
+                        ],
+                        [
+                            0.000816,
+                            0.000688
+                        ],
+                        [
+                            0.000816,
+                            0.001044
+                        ],
+                        [
+                            0.000407,
+                            0.001044
+                        ],
+                        [
+                            0.000407,
+                            0.000688
+                        ]
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "room",
+                "level_id": "level-0",
+                "name": {
+                    "en": "A Site"
+                }
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "unit-4",
+            "feature_type": "unit",
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [
+                    [
+                        [
+                            -0.000808,
+                            0.0003
+                        ],
+                        [
+                            -0.000332,
+                            0.0003
+                        ],
+                        [
+                            -0.000332,
+                            0.000771
+                        ],
+                        [
+                            -0.000808,
+                            0.000771
+                        ],
+                        [
+                            -0.000808,
+                            0.0003
+                        ]
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "room",
+                "level_id": "level-0",
+                "name": {
+                    "en": "B Site"
+                }
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "unit-6",
+            "feature_type": "unit",
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [
+                    [
+                        [
+                            0.000304,
+                            0.000331
+                        ],
+                        [
+                            0.0004,
+                            0.000332
+                        ],
+                        [
+                            0.000406,
+                            0.000698
+                        ],
+                        [
+                            0.000405,
+                            0.000809
+                        ],
+                        [
+                            0.000309,
+                            0.0008
+                        ],
+                        [
+                            0.000304,
+                            0.000331
+                        ]
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "walkway",
+                "level_id": "level-1",
+                "name": {
+                    "en": "Catwalk"
+                }
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "unit-7",
+            "feature_type": "unit",
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [
+                    [
+                        [
+                            -0.000138,
+                            0.000022
+                        ],
+                        [
+                            0.000047,
+                            0.000022
+                        ],
+                        [
+                            0.000047,
+                            0.000204
+                        ],
+                        [
+                            -0.000138,
+                            0.000204
+                        ],
+                        [
+                            -0.000138,
+                            0.000022
+                        ]
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "walkway",
+                "level_id": "level-0",
+                "name": {
+                    "en": "Top Mid"
+                }
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "unit-8",
+            "feature_type": "unit",
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [
+                    [
+                        [
+                            -0.000117,
+                            0.000204
+                        ],
+                        [
+                            0.000027,
+                            0.000204
+                        ],
+                        [
+                            0.000027,
+                            0.000276
+                        ],
+                        [
+                            -0.000117,
+                            0.000276
+                        ],
+                        [
+                            -0.000117,
+                            0.000204
+                        ]
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "walkway",
+                "level_id": "level-0",
+                "name": {
+                    "en": "Mid Doors"
+                }
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "unit-9",
+            "feature_type": "unit",
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [
+                    [
+                        [
+                            -0.000135,
+                            0.000276
+                        ],
+                        [
+                            0.000045,
+                            0.000276
+                        ],
+                        [
+                            0.000045,
+                            0.000547
+                        ],
+                        [
+                            -0.000135,
+                            0.000547
+                        ],
+                        [
+                            -0.000135,
+                            0.000276
+                        ]
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "walkway",
+                "level_id": "level-0",
+                "name": {
+                    "en": "CT Mid"
+                }
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "unit-10",
+            "feature_type": "unit",
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [
+                    [
+                        [
+                            -0.00035,
+                            0.000014
+                        ],
+                        [
+                            -0.000137,
+                            0.000014
+                        ],
+                        [
+                            -0.000137,
+                            0.000139
+                        ],
+                        [
+                            -0.00035,
+                            0.000139
+                        ],
+                        [
+                            -0.00035,
+                            0.000014
+                        ]
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "walkway",
+                "level_id": "level-0",
+                "name": {
+                    "en": "Underpass"
+                }
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "unit-11",
+            "feature_type": "unit",
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [
+                    [
+                        [
+                            -0.000494,
+                            0.000012
+                        ],
+                        [
+                            -0.00035,
+                            0.000012
+                        ],
+                        [
+                            -0.00035,
+                            0.000139
+                        ],
+                        [
+                            -0.000494,
+                            0.000139
+                        ],
+                        [
+                            -0.000494,
+                            0.000012
+                        ]
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "walkway",
+                "level_id": "level-0",
+                "name": {
+                    "en": "Lower Tunnels"
+                }
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "unit-12",
+            "feature_type": "unit",
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [
+                    [
+                        [
+                            -0.000494,
+                            -0.000755
+                        ],
+                        [
+                            -0.000296,
+                            -0.000755
+                        ],
+                        [
+                            -0.000296,
+                            -0.000628
+                        ],
+                        [
+                            -0.000494,
+                            -0.000628
+                        ],
+                        [
+                            -0.000494,
+                            -0.000755
+                        ]
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "walkway",
+                "level_id": "level-0",
+                "name": {
+                    "en": "Outside Tunnels"
+                }
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "unit-13",
+            "feature_type": "unit",
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [
+                    [
+                        [
+                            -0.000638,
+                            -0.000755
+                        ],
+                        [
+                            -0.000494,
+                            -0.000755
+                        ],
+                        [
+                            -0.000494,
+                            0.000023
+                        ],
+                        [
+                            -0.000638,
+                            0.000023
+                        ],
+                        [
+                            -0.000638,
+                            -0.000755
+                        ]
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "walkway",
+                "level_id": "level-0",
+                "name": {
+                    "en": "OutsideTunnels"
+                }
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "unit-14",
+            "feature_type": "unit",
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [
+                    [
+                        [
+                            -0.000638,
+                            0.000023
+                        ],
+                        [
+                            -0.000494,
+                            0.000023
+                        ],
+                        [
+                            -0.000494,
+                            0.000131
+                        ],
+                        [
+                            -0.000638,
+                            0.000131
+                        ],
+                        [
+                            -0.000638,
+                            0.000023
+                        ]
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "stairs",
+                "level_id": "level-0",
+                "name": {
+                    "en": "Tunnel Stairs"
+                }
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "unit-15",
+            "feature_type": "unit",
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [
+                    [
+                        [
+                            -0.000638,
+                            0.000131
+                        ],
+                        [
+                            -0.000494,
+                            0.000131
+                        ],
+                        [
+                            -0.000494,
+                            0.000294
+                        ],
+                        [
+                            -0.000638,
+                            0.000294
+                        ],
+                        [
+                            -0.000638,
+                            0.000131
+                        ]
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "walkway",
+                "level_id": "level-0",
+                "name": {
+                    "en": "B Entrance"
+                }
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "unit-16",
+            "feature_type": "unit",
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [
+                    [
+                        [
+                            -0.000332,
+                            0.000601
+                        ],
+                        [
+                            -0.000135,
+                            0.000601
+                        ],
+                        [
+                            -0.000135,
+                            0.00071
+                        ],
+                        [
+                            -0.000332,
+                            0.00071
+                        ],
+                        [
+                            -0.000332,
+                            0.000601
+                        ]
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "walkway",
+                "level_id": "level-0",
+                "name": {
+                    "en": "CT to B"
+                }
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "unit-18",
+            "feature_type": "unit",
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [
+                    [
+                        [
+                            0.000283,
+                            -0.000406
+                        ],
+                        [
+                            0.000405,
+                            -0.000406
+                        ],
+                        [
+                            0.000405,
+                            -0.000278
+                        ],
+                        [
+                            0.000283,
+                            -0.000278
+                        ],
+                        [
+                            0.000283,
+                            -0.000406
+                        ]
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "walkway",
+                "level_id": "level-0",
+                "name": {
+                    "en": "Long Doors"
+                }
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "unit-19",
+            "feature_type": "unit",
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [
+                    [
+                        [
+                            0.000241,
+                            -0.000277
+                        ],
+                        [
+                            0.000496,
+                            -0.000277
+                        ],
+                        [
+                            0.000496,
+                            -0.000152
+                        ],
+                        [
+                            0.000241,
+                            -0.000152
+                        ],
+                        [
+                            0.000241,
+                            -0.000277
+                        ]
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "walkway",
+                "level_id": "level-0",
+                "name": {
+                    "en": "Side pit"
+                }
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "unit-20",
+            "feature_type": "unit",
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [
+                    [
+                        [
+                            0.000226,
+                            0.00055
+                        ],
+                        [
+                            0.0005,
+                            0.00055
+                        ],
+                        [
+                            0.0005,
+                            0.000688
+                        ],
+                        [
+                            0.000226,
+                            0.000688
+                        ],
+                        [
+                            0.000226,
+                            0.00055
+                        ]
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "walkway",
+                "level_id": "level-0",
+                "name": {
+                    "en": "CT Ramp"
+                }
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "unit-23",
+            "feature_type": "unit",
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [
+                    [
+                        [
+                            0.000305,
+                            0.000204
+                        ],
+                        [
+                            0.000394,
+                            0.000204
+                        ],
+                        [
+                            0.000394,
+                            0.000331
+                        ],
+                        [
+                            0.000305,
+                            0.000331
+                        ],
+                        [
+                            0.000305,
+                            0.000204
+                        ]
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "stairs",
+                "level_id": "level-1",
+                "name": {
+                    "en": "Short Stairs"
+                }
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "unit-24",
+            "feature_type": "unit",
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [
+                    [
+                        [
+                            -0.000008,
+                            0.00002
+                        ],
+                        [
+                            0.000046,
+                            0.00002
+                        ],
+                        [
+                            0.000046,
+                            0.000074
+                        ],
+                        [
+                            -0.000008,
+                            0.000074
+                        ],
+                        [
+                            -0.000008,
+                            0.00002
+                        ]
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "nonpublic",
+                "level_id": "level-0",
+                "name": {
+                    "en": "Xbox"
+                }
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "unit-25",
+            "feature_type": "unit",
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [
+                    [
+                        [
+                            0.0007,
+                            0.000404
+                        ],
+                        [
+                            0.000763,
+                            0.000404
+                        ],
+                        [
+                            0.000763,
+                            0.000476
+                        ],
+                        [
+                            0.0007,
+                            0.000476
+                        ],
+                        [
+                            0.0007,
+                            0.000404
+                        ]
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "nonpublic",
+                "level_id": "level-0",
+                "name": {
+                    "en": "Blue Car"
+                }
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "unit-26",
+            "feature_type": "unit",
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [
+                    [
+                        [
+                            0.000497,
+                            -0.000717
+                        ],
+                        [
+                            0.00071,
+                            -0.000717
+                        ],
+                        [
+                            0.00071,
+                            -0.000563
+                        ],
+                        [
+                            0.000497,
+                            -0.000563
+                        ],
+                        [
+                            0.000497,
+                            -0.000717
+                        ]
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "nonpublic",
+                "level_id": "level-0",
+                "name": {
+                    "en": "Pit"
+                }
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "opening-0",
+            "feature_type": "opening",
+            "geometry": {
+                "type": "LineString",
+                "coordinates": [
+                    [
+                        -0.000117,
+                        -0.000538
+                    ],
+                    [
+                        0.000027,
+                        -0.000538
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "pedestrian",
+                "level_id": "level-0"
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "opening-1",
+            "feature_type": "opening",
+            "geometry": {
+                "type": "LineString",
+                "coordinates": [
+                    [
+                        -0.000296,
+                        -0.000737
+                    ],
+                    [
+                        -0.000296,
+                        -0.000647
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "pedestrian",
+                "level_id": "level-0"
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "opening-2",
+            "feature_type": "opening",
+            "geometry": {
+                "type": "LineString",
+                "coordinates": [
+                    [
+                        -0.000494,
+                        -0.000737
+                    ],
+                    [
+                        -0.000494,
+                        -0.000647
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "pedestrian",
+                "level_id": "level-0"
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "opening-3",
+            "feature_type": "opening",
+            "geometry": {
+                "type": "LineString",
+                "coordinates": [
+                    [
+                        0.00018,
+                        -0.000755
+                    ],
+                    [
+                        0.00018,
+                        -0.000628
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "pedestrian",
+                "level_id": "level-0"
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "opening-4",
+            "feature_type": "opening",
+            "geometry": {
+                "type": "LineString",
+                "coordinates": [
+                    [
+                        0.000404,
+                        -0.000683
+                    ],
+                    [
+                        0.000404,
+                        -0.000592
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "pedestrian",
+                "level_id": "level-0"
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "opening-5",
+            "feature_type": "opening",
+            "geometry": {
+                "type": "LineString",
+                "coordinates": [
+                    [
+                        0.000556,
+                        -0.000717
+                    ],
+                    [
+                        0.000651,
+                        -0.000718
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "pedestrian",
+                "level_id": "level-0"
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "opening-8",
+            "feature_type": "opening",
+            "geometry": {
+                "type": "LineString",
+                "coordinates": [
+                    [
+                        -0.000135,
+                        -0.000375
+                    ],
+                    [
+                        -0.000135,
+                        -0.000285
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "pedestrian",
+                "level_id": "level-0"
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "opening-9",
+            "feature_type": "opening",
+            "geometry": {
+                "type": "LineString",
+                "coordinates": [
+                    [
+                        -0.000137,
+                        0.000035
+                    ],
+                    [
+                        -0.000137,
+                        0.000125
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "pedestrian",
+                "level_id": "level-0"
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "opening-10",
+            "feature_type": "opening",
+            "geometry": {
+                "type": "LineString",
+                "coordinates": [
+                    [
+                        -0.000494,
+                        -0.000375
+                    ],
+                    [
+                        -0.000494,
+                        -0.000285
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "pedestrian",
+                "level_id": "level-0"
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "opening-11",
+            "feature_type": "opening",
+            "geometry": {
+                "type": "LineString",
+                "coordinates": [
+                    [
+                        -0.000117,
+                        0.000204
+                    ],
+                    [
+                        0.000027,
+                        0.000204
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "pedestrian",
+                "level_id": "level-0"
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "opening-12",
+            "feature_type": "opening",
+            "geometry": {
+                "type": "LineString",
+                "coordinates": [
+                    [
+                        -0.000117,
+                        0.000276
+                    ],
+                    [
+                        0.000027,
+                        0.000276
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "pedestrian",
+                "level_id": "level-0"
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "opening-13",
+            "feature_type": "opening",
+            "geometry": {
+                "type": "LineString",
+                "coordinates": [
+                    [
+                        -0.000117,
+                        0.000547
+                    ],
+                    [
+                        0.000027,
+                        0.000547
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "pedestrian",
+                "level_id": "level-0"
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "opening-14",
+            "feature_type": "opening",
+            "geometry": {
+                "type": "LineString",
+                "coordinates": [
+                    [
+                        -0.000083,
+                        0.000203
+                    ],
+                    [
+                        -0.000004,
+                        0.000204
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "pedestrian",
+                "level_id": "level-0"
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "opening-17",
+            "feature_type": "opening",
+            "geometry": {
+                "type": "LineString",
+                "coordinates": [
+                    [
+                        0.000225,
+                        0.000583
+                    ],
+                    [
+                        0.000225,
+                        0.000674
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "pedestrian",
+                "level_id": "level-0"
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "opening-19",
+            "feature_type": "opening",
+            "geometry": {
+                "type": "LineString",
+                "coordinates": [
+                    [
+                        -0.000135,
+                        0.00062
+                    ],
+                    [
+                        -0.000135,
+                        0.000692
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "pedestrian",
+                "level_id": "level-0"
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "opening-20",
+            "feature_type": "opening",
+            "geometry": {
+                "type": "LineString",
+                "coordinates": [
+                    [
+                        -0.000332,
+                        0.00062
+                    ],
+                    [
+                        -0.000332,
+                        0.000692
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "pedestrian",
+                "level_id": "level-0"
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "opening-21",
+            "feature_type": "opening",
+            "geometry": {
+                "type": "LineString",
+                "coordinates": [
+                    [
+                        -0.000332,
+                        0.000609
+                    ],
+                    [
+                        -0.000332,
+                        0.0007
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "pedestrian",
+                "level_id": "level-0"
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "opening-22",
+            "feature_type": "opening",
+            "geometry": {
+                "type": "LineString",
+                "coordinates": [
+                    [
+                        -0.000135,
+                        0.000402
+                    ],
+                    [
+                        -0.000135,
+                        0.000493
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "pedestrian",
+                "level_id": "level-0"
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "opening-23",
+            "feature_type": "opening",
+            "geometry": {
+                "type": "LineString",
+                "coordinates": [
+                    [
+                        -0.00062,
+                        0.000023
+                    ],
+                    [
+                        -0.000512,
+                        0.000023
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "pedestrian",
+                "level_id": "level-0"
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "opening-24",
+            "feature_type": "opening",
+            "geometry": {
+                "type": "LineString",
+                "coordinates": [
+                    [
+                        -0.00062,
+                        0.000131
+                    ],
+                    [
+                        -0.000512,
+                        0.000131
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "pedestrian",
+                "level_id": "level-0"
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "opening-25",
+            "feature_type": "opening",
+            "geometry": {
+                "type": "LineString",
+                "coordinates": [
+                    [
+                        -0.00062,
+                        0.000294
+                    ],
+                    [
+                        -0.000512,
+                        0.000294
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "pedestrian",
+                "level_id": "level-0"
+            }
+        }
+    ]
+}
