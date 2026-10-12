@@ -6,6 +6,7 @@
 //! Everything else is ignored.
 
 use serde::Deserialize;
+use serde_json::Value;
 
 use crate::{
     error::{Error, Result},
@@ -36,13 +37,11 @@ struct Properties {
 }
 
 #[derive(Debug, Deserialize)]
-#[serde(tag = "type", content = "coordinates")]
-enum Geometry {
-    Polygon(Box<[Ring]>),
-    MultiPolygon(Box<[Box<[Ring]>]>),
-    LineString(Box<[Position]>),
-    #[serde(other)]
-    Other,
+struct Geometry {
+    #[serde(rename = "type")]
+    kind: Box<str>,
+    #[serde(default)]
+    coordinates: Value,
 }
 
 #[derive(Debug, Clone)]
