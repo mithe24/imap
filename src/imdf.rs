@@ -11,9 +11,6 @@ use serde_json::Value;
 use crate::error::{Error, Result};
 use crate::geo::LatLon;
 
-type Position = Box<[f64]>;
-type Ring = Box<[Position]>;
-
 #[derive(Debug, Deserialize)]
 struct Collection {
     features: Box<[Feature]>,
