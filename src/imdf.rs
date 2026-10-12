@@ -24,7 +24,7 @@ struct Collection {
 struct Feature {
     id: Option<Box<str>>,
     feature_type: Option<Box<str>>,
-    geomeetry: Option<Geometry>,
+    geometry: Option<Geometry>,
     properties: Option<Properties>,
 }
 
