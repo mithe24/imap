@@ -1,17 +1,12 @@
 use wasm_bindgen::JsValue;
 use web_sys::HtmlCanvasElement;
 
-use crate::{
-    camera::Camera,
-    error::{
-        Error::{self},
-        Result,
-    },
-    geo::{self, LatLon, Projection},
-    imdf::Indoor,
-    mesh::{Bounds, Mesh},
-    renderer::Renderer,
-};
+use crate::camera::Camera;
+use crate::error::{Error, Result};
+use crate::geo::{self, LatLon, Projection};
+use crate::imdf::Indoor;
+use crate::mesh::{Bounds, Mesh};
+use crate::renderer::Renderer;
 
 pub struct State {
     pub renderer: Renderer,
