@@ -24,6 +24,6 @@ features = [
   "HtmlElement", "Node",
   "HtmlCanvasElement", "WebGlRenderingContext", "WebGlProgram",
   "WebGlShader", "WebGlBuffer", "WebGlUniformLocation",
-  "WheelEvent", "MouseEvent", "Event", "EventTarget",
+  "WheelEvent", "MouseEvent", "PointerEvent", "Event", "EventTarget",
   "DomRect", "console"
 ]
