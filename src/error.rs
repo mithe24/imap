@@ -1,5 +1,4 @@
 use thiserror::Error;
-use wasm_bindgen::JsValue;
 
 pub type Result<T, E = Error> = std::result::Result<T, E>;
 
@@ -29,20 +28,24 @@ pub enum Error {
     UnknownLevel(i32),
     #[error("missing or unusable DOM item: {0}")]
     Dom(&'static str),
+    #[cfg(target_arch = "wasm32")]
     #[error("could not create surface: {0}")]
     CreateSurface(#[from] wgpu::CreateSurfaceError),
     #[error("no suitable GPU adapter: {0}")]
+    #[cfg(target_arch = "wasm32")]
     RequestAdapter(#[from] wgpu::RequestAdapterError),
     #[error("surface is not supported by the adapter")]
     UnsupportedSurface,
     #[error("could not acquire device: {0}")]
+    #[cfg(target_arch = "wasm32")]
     RequestDevice(#[from] wgpu::RequestDeviceError),
     #[error("surface validation error while acquiring frame")]
     SurfaceValidation,
 }
 
-impl From<Error> for JsValue {
+#[cfg(target_arch = "wasm32")]
+impl From<Error> for wasm_bindgen::JsValue {
     fn from(e: Error) -> Self {
-        JsValue::from_str(&e.to_string())
+        wasm_bindgen::JsValue::from_str(&e.to_string())
     }
 }
