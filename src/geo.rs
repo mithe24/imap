@@ -54,17 +54,21 @@ impl Projection {
 #[cfg(test)]
 mod tests {
     use super::*;
- 
+
     #[test]
     fn center_is_bbox_middle() {
-        let pts = [LatLon { lat: 0.0, lon: 0.0 }, LatLon { lat: 2.0, lon: 4.0 }];
+        let pts =
+            [LatLon { lat: 0.0, lon: 0.0 }, LatLon { lat: 2.0, lon: 4.0 }];
         let c = center_of(pts.into_iter()).unwrap();
         assert_eq!((c.lat, c.lon), (1.0, 2.0));
     }
- 
+
     #[test]
     fn origin_projects_to_zero() {
-        let o = LatLon { lat: 55.0, lon: 10.0 };
+        let o = LatLon {
+            lat: 55.0,
+            lon: 10.0,
+        };
         assert_eq!(Projection::centered_on(o).project(o), [0.0, 0.0]);
     }
 }
