@@ -77,6 +77,15 @@ impl Mesh {
             .map(|level| build_level(level, &indoor.footprints, projection))
             .collect();
 
+        for level in levels.iter() {
+            log::debug!(
+                "mesh: level {} has {} triangle(s) and {} line segment(s)",
+                level.ordinal,
+                level.fills.vertices.len() / 3,
+                level.lines.indices.len() / 2
+            )
+        }
+
         let mut vertices = levels
             .iter()
             .flat_map(|l| {
@@ -90,6 +99,13 @@ impl Mesh {
                 [max[0].max(p[0]), max[1].max(p[1])],
             )
         });
+
+        log::debug!(
+            "built {} level mesh(es), {} triangle index(es), {} line index(es)",
+            levels.len(),
+            levels.iter().map(|l| l.fills.indices.len()).sum::<usize>(),
+            levels.iter().map(|l| l.lines.indices.len()).sum::<usize>()
+        );
 
         Ok(Self {
             levels,
@@ -150,6 +166,7 @@ impl BatchBuilder {
             .first()
             .is_some_and(|r| open_ring(r).len() >= 3);
         if !has_exterior {
+            log::trace!("mesh: skipping polygon without usable exterior ring");
             return;
         }
 
@@ -175,9 +192,14 @@ impl BatchBuilder {
             }
         }
 
-        if let Ok(triangles) = earcutr::earcut(&flat, &hole_starts, 2) {
-            self.indices
-                .extend(triangles.into_iter().map(|i| base + i as u32));
+        match earcutr::earcut(&flat, &hole_starts, 2) {
+            Ok(triangles) => self
+                .indices
+                .extend(triangles.into_iter().map(|i| base + i as u32)),
+            Err(e) => log::warn!(
+                "triangulation failed for a polygon with {} ring(s): {e:?}",
+                hole_starts.len() + 1
+            ),
         }
     }
 

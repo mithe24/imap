@@ -86,11 +86,53 @@ pub struct Level {
 
 #[derive(Debug, Clone)]
 pub struct Indoor {
+    // sorted by ordinal
     pub levels: Box<[Level]>,
     pub footprints: Box<[Polygon]>,
 }
 
+impl Level {
+    fn absorb(&mut self, other: Level) {
+        self.outline = concat(&self.outline, &other.outline);
+        self.units = concat(&self.units, &other.units);
+        self.openings = concat(&self.openings, &other.openings);
+    }
+}
+
+fn concat<T: Clone>(a: &[T], b: &[T]) -> Box<[T]> {
+    a.iter().chain(b).cloned().collect()
+}
+
+fn merge_same_ordinal(levels: Box<[Level]>) -> Box<[Level]> {
+    let mut merged: Vec<Level> = Vec::with_capacity(levels.len());
+    for level in levels.into_vec() {
+        if let Some(last) =
+            merged.last_mut().filter(|l| l.ordinal == level.ordinal)
+        {
+            last.absorb(level);
+        } else {
+            merged.push(level);
+        }
+    }
+    merged.into_boxed_slice()
+}
+
 impl Indoor {
+    pub fn ordinals(&self) -> Box<[i32]> {
+        let mut ordinals: Vec<i32> =
+            self.levels.iter().map(|l| l.ordinal).collect();
+        ordinals.dedup();
+        ordinals.into_boxed_slice()
+    }
+
+    pub fn default_ordinal(&self) -> i32 {
+        if self.levels.iter().any(|l| l.ordinal == 0) {
+            0
+        } else {
+            self.levels.first().map_or(0, |l| l.ordinal)
+        }
+    }
+
     pub fn points(&self) -> impl Iterator<Item = LatLon> + '_ {
         let on_levels = self.levels.iter().flat_map(|level| {
             level
@@ -179,13 +221,21 @@ pub fn parse<S: AsRef<str>>(files: &[S]) -> Result<Indoor> {
         .collect::<Result<Box<[Collection]>, serde_json::Error>>()?;
     let features: Box<[&Feature]> =
         collections.iter().flat_map(|c| c.features.iter()).collect();
+    log::debug!(
+        "read {} feature(s) from {} file(s)",
+        features.len(),
+        files.len()
+    );
 
     let mut levels = features
         .iter()
         .filter(|f| f.kind() == "level")
         .filter_map(|level| {
-            let id = level.id.as_deref()?;
-            let ordinal = level.props()?.ordinal?;
+            let (Some(id), Some(ordinal)) =
+                (level.id.as_deref(), level.props().and_then(|p| p.ordinal))
+            else {
+                return None;
+            };
             let on_level = |kind: &'static str| {
                 features.iter().filter(move |f| {
                     f.kind() == kind && f.level_id() == Some(id)
@@ -211,13 +261,38 @@ pub fn parse<S: AsRef<str>>(files: &[S]) -> Result<Indoor> {
         })
         .collect::<Box<[Level]>>();
 
+    let level_features =
+        features.iter().filter(|f| f.kind() == "level").count();
     if levels.is_empty() {
         return Err(Error::NoLevels {
-            levels: features.iter().filter(|f| f.kind() == "level").count(),
+            levels: level_features,
             features: features.len(),
         });
     }
+    if levels.len() < level_features {
+        log::warn!(
+            "skipped {} level feature(s) without an id or integer ordinal",
+            level_features - levels.len()
+        );
+    }
     levels.sort_by_key(|l| l.ordinal);
+    let levels = merge_same_ordinal(levels);
+
+    let known: Box<[&str]> = features
+        .iter()
+        .filter(|f| f.kind() == "level")
+        .filter_map(|f| f.id.as_deref())
+        .collect();
+    let orphans = features
+        .iter()
+        .filter(|f| matches!(f.kind(), "unit" | "opening"))
+        .filter(|f| !f.level_id().is_some_and(|id| known.contains(&id)))
+        .count();
+    if orphans > 0 {
+        log::warn!(
+            "skipped {orphans} unit/opening feature(s) that reference no known level"
+        );
+    }
 
     let footprints: Box<[Polygon]> = features
         .iter()
@@ -241,6 +316,17 @@ pub fn parse<S: AsRef<str>>(files: &[S]) -> Result<Indoor> {
                 .count(),
         });
     }
+    log::info!(
+        "parsed {} level(s), {} unit(s), {} opening(s), {} footprint(s)",
+        indoor.levels.len(),
+        indoor.levels.iter().map(|l| l.units.len()).sum::<usize>(),
+        indoor
+            .levels
+            .iter()
+            .map(|l| l.openings.len())
+            .sum::<usize>(),
+        indoor.footprints.len(),
+    );
     Ok(indoor)
 }
 

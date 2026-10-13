@@ -10,9 +10,10 @@
 <canvas id="map"></canvas>
 <div id="levels"></div>
 <script type="module">
-  import init, { MapView } from "./pkg/map_engine.js";
+  import init, { setLogLevel, MapView } from "./pkg/map_engine.js";
 
   await init();
+  setLogLevel("trace");
   const map = await MapView.create(document.getElementById("map"));
 
   const files = ["level", "unit", "opening", "building"];
