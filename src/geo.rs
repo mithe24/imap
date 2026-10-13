@@ -55,20 +55,59 @@ impl Projection {
 mod tests {
     use super::*;
 
+    fn at(lat: f64, lon: f64) -> LatLon {
+        LatLon { lat, lon }
+    }
+
     #[test]
-    fn center_is_bbox_middle() {
-        let pts =
-            [LatLon { lat: 0.0, lon: 0.0 }, LatLon { lat: 2.0, lon: 4.0 }];
-        let c = center_of(pts.into_iter()).unwrap();
-        assert_eq!((c.lat, c.lon), (1.0, 2.0));
+    fn center_of_nothing_is_none() {
+        assert!(center_of(std::iter::empty()).is_none());
+    }
+
+    #[test]
+    fn center_of_one_point_is_that_point() {
+        assert_eq!(
+            center_of([at(55.0, 10.0)].into_iter()),
+            Some(at(55.0, 10.0))
+        );
+    }
+
+    #[test]
+    fn center_is_the_bbox_middle_regardless_of_order_and_sign() {
+        let points = [at(2.0, -4.0), at(-6.0, 8.0), at(0.0, 0.0)];
+        assert_eq!(center_of(points.into_iter()), Some(at(-2.0, 2.0)));
     }
 
     #[test]
     fn origin_projects_to_zero() {
-        let o = LatLon {
-            lat: 55.0,
-            lon: 10.0,
-        };
+        let o = at(55.0, 10.0);
         assert_eq!(Projection::centered_on(o).project(o), [0.0, 0.0]);
+    }
+
+    #[test]
+    fn north_is_positive_y_and_east_is_positive_x() {
+        let projection = Projection::centered_on(at(0.0, 0.0));
+        let [x, y] = projection.project(at(0.001, 0.0));
+        assert!(y > 0.0 && x == 0.0);
+        let [x, y] = projection.project(at(0.0, 0.001));
+        assert!(x > 0.0 && y == 0.0);
+        let [x, _] = projection.project(at(0.0, -0.001));
+        assert!(x < 0.0);
+    }
+
+    #[test]
+    fn one_degree_of_latitude_is_about_111_km() {
+        let [_, y] =
+            Projection::centered_on(at(0.0, 0.0)).project(at(1.0, 0.0));
+        assert!((y - 111_195.0).abs() < 10.0, "{y}");
+    }
+
+    #[test]
+    fn longitude_shrinks_with_latitude() {
+        let equator =
+            Projection::centered_on(at(0.0, 0.0)).project(at(0.0, 1.0))[0];
+        let sixty =
+            Projection::centered_on(at(60.0, 0.0)).project(at(60.0, 1.0))[0];
+        assert!((sixty / equator - 0.5).abs() < 1e-3);
     }
 }
