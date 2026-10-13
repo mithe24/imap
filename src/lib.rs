@@ -4,6 +4,7 @@ mod camera;
 mod error;
 mod geo;
 mod imdf;
+mod logging;
 mod mesh;
 
 #[cfg(target_arch = "wasm32")]

@@ -9,7 +9,30 @@ use crate::geo::LatLon;
 use crate::input::Listener;
 use crate::renderer::Renderer;
 use crate::state::State;
-use crate::{imdf, input, state};
+use crate::{imdf, input, logging, state};
+
+#[wasm_bindgen(start)]
+fn start() {
+    console_error_panic_hook::set_once();
+    logging::install();
+}
+
+/// Sets log verbosity: `off`, `error`, `warn`, `info`, `debug` or `trace`.
+/// `app` applies to this library; `dependencies` (wgpu, naga, ...) is left unchanged when omitted.
+/// Defaults are `info` and `warn`.
+#[wasm_bindgen(js_name = setLogLevel)]
+pub fn set_log_level(
+    app: &str,
+    dependencies: Option<String>,
+) -> std::result::Result<(), JsValue> {
+    let app = logging::parse_level(app)?;
+    let dependencies = dependencies
+        .as_deref()
+        .map(logging::parse_level)
+        .transpose()?;
+    logging::set_levels(app, dependencies);
+    Ok(())
+}
 
 /// A pannable, zoomable map drawn with wgpu onto a canvas.
 /// Call `free()` to detach its event listeners.
@@ -23,6 +46,11 @@ impl MapView {
     async fn init(canvas: HtmlCanvasElement) -> Result<Self> {
         let window = web_sys::window().ok_or(Error::Dom("window"))?;
         let viewport = state::sync_canvas_size(&canvas);
+        log::debug!(
+            "creating map on a {}x{} css px canvas",
+            viewport[0],
+            viewport[1]
+        );
         let renderer = Renderer::new(canvas.clone()).await?;
 
         let state = Rc::new(RefCell::new(State::new(
