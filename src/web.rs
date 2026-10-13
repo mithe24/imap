@@ -139,6 +139,57 @@ impl MapView {
         Ok(self.state.borrow_mut().fit_bounds(sw, ne)?)
     }
 
+    /// Shows (or moves) a location marker, such as the users' current
+    /// position.
+    /// `ordinal` is the level it is on; `id` is yours to choose and reuse when
+    /// it moves.
+    #[wasm_bindgen(js_name = setLocation)]
+    pub fn set_location(&self, id: &str, lat: f64, lon: f64, ordinal: i32) {
+        todo!()
+    }
+
+    // Returns whether a location with that id existed.
+    #[wasm_bindgen(js_name = removeLocation)]
+    pub fn remove_location(&self, id: &str) -> bool {
+        todo!();
+    }
+
+    #[wasm_bindgen(js_name = clearLocations)]
+    pub fn clear_locations(&self) {
+        todo!()
+    }
+
+    /// Draws the route between two rooms (by unit id) and returns its length
+    /// in meters.
+    /// Also switches to the level the route starts on.
+    #[wasm_bindgen(js_name = routeBetweenRooms)]
+    pub fn route_between_rooms(
+        &self,
+        from: &str,
+        to: &str,
+    ) -> std::result::Result<f64, JsValue> {
+        todo!()
+    }
+
+    /// Draws the route between from a location added with `setLocation` and
+    /// a room (by unit id).
+    /// Returns distance in meters.
+    /// Also switches to the level the route starts on.
+    #[wasm_bindgen(js_name = routeFromLocation)]
+    pub fn route_from_location(
+        &self,
+        location_id: &str,
+        to: &str,
+    ) -> std::result::Result<f64, JsValue> {
+        todo!()
+    }
+
+    /// Clears any routes currently being drawn.
+    #[wasm_bindgen(js_name = clearRoute)]
+    pub fn clear_route(&self) {
+        todo!();
+    }
+
     /// Re-syncs with the canvas size; needed when the canvas resizes
     /// without the window resizing.
     pub fn resize(&self) {
