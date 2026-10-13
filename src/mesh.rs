@@ -286,7 +286,9 @@ mod tests {
     fn triangle_area_sum(batch: &BatchBuilder) -> f32 {
         batch
             .indices
-            .chunks_exact(3)
+            .as_chunks::<3>()
+            .0
+            .iter()
             .map(|t| {
                 let (a, b, c) =
                     (pos(batch, t[0]), pos(batch, t[1]), pos(batch, t[2]));
@@ -457,7 +459,7 @@ mod tests {
             vec![
                 level(
                     0,
-                    &[floor.clone()],
+                    std::slice::from_ref(&floor),
                     vec![room],
                     vec![ring(&[(0.0, 0.0), (S, 0.0)])],
                 ),
