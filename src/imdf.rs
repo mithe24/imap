@@ -72,6 +72,7 @@ impl UnitKind {
 
 #[derive(Debug, Clone)]
 pub struct Unit {
+    pub id: Option<Box<str>>,
     pub kind: UnitKind,
     pub shape: Box<[Polygon]>,
 }

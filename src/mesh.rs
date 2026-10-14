@@ -55,7 +55,8 @@ pub struct Batch {
     pub indices: Box<[u32]>,
 }
 
-/// Everything drawn for one floor: triangles for filled shapes, then line segments on top.
+/// Everything drawn for one floor: triangles for filled shapes,
+/// then line segments on top.
 #[derive(Debug)]
 pub struct LevelMesh {
     pub ordinal: i32,
