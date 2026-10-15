@@ -453,6 +453,7 @@ mod tests {
     fn sample() -> Indoor {
         let floor = poly(&[&square(-2.0 * S, -S, 2.0 * S, S)]);
         let room = Unit {
+            id: None,
             kind: UnitKind::Stairs,
             shape: Box::new([poly(&[&square(0.0, 0.0, S, S)])]),
         };

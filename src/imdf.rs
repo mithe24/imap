@@ -248,6 +248,7 @@ pub fn parse<S: AsRef<str>>(files: &[S]) -> Result<Indoor> {
                 outline: level.polygons(),
                 units: on_level("unit")
                     .map(|unit| Unit {
+                        id: unit.id.clone(),
                         kind: unit
                             .props()
                             .and_then(|p| p.category.as_deref())
