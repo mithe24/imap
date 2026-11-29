@@ -1,18 +1,22 @@
-name: CI
+
+name: CI & Release
 
 on:
   push:
     branches:
       - main
       - master
+    tags:
+      - "v*"
   pull_request:
 
 permissions:
   contents: read
+  packages: write
 
 jobs:
-  check:
-    name: Check Rust
+  ci:
+    name: CI
     runs-on: ubuntu-latest
 
     steps:
@@ -39,3 +43,58 @@ jobs:
 
       - name: Check WASM build
         run: cargo check --target wasm32-unknown-unknown
+
+  publish:
+    name: Publish
+    needs: ci
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install wasm-pack
+        uses: jetli/wasm-pack-action@v0.4.0
+
+      - name: Check tag matches crate version
+        run: |
+          crate=$(cargo metadata --no-deps --format-version 1 |
+            jq -r '.packages[0].version')
+
+          if [ "v$crate" != "$GITHUB_REF_NAME" ]; then
+            echo "tag $GITHUB_REF_NAME does not match Cargo.toml version $crate" >&2
+            exit 1
+          fi
+
+      - name: Build
+        run: |
+          wasm-pack build \
+            --release \
+            --target web \
+            --scope "${GITHUB_REPOSITORY_OWNER,,}"
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://npm.pkg.github.com
+
+      - name: Publish
+        working-directory: pkg
+        run: |
+          case "$GITHUB_REF_NAME" in
+            *-*) npm publish --tag next ;;
+            *)   npm publish ;;
+          esac
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
