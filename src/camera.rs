@@ -9,17 +9,17 @@ const FIT_MARGIN: f32 = 0.9;
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Pod, Zeroable)]
 pub struct ViewUniform {
-    center: [f32; 2],
-    scale: [f32; 2],
+    pub center: [f32; 2],
+    pub scale: [f32; 2],
 }
 
 /// `zoom` is CSS pixels per world unit (meters);
 /// the viewport is in CSS pixels.
 #[derive(Debug, Clone)]
 pub struct Camera {
-    center: [f32; 2],
-    zoom: f32,
-    viewport: [f32; 2],
+    pub center: [f32; 2],
+    pub zoom: f32,
+    pub viewport: [f32; 2],
 }
 
 impl Camera {
