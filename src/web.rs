@@ -18,7 +18,8 @@ fn start() {
 }
 
 /// Sets log verbosity: `off`, `error`, `warn`, `info`, `debug` or `trace`.
-/// `app` applies to this library; `dependencies` (wgpu, naga, ...) is left unchanged when omitted.
+/// `app` applies to this library; `dependencies` (wgpu, naga, ...) is left
+/// unchanged when omitted.
 /// Defaults are `info` and `warn`.
 #[wasm_bindgen(js_name = setLogLevel)]
 pub fn set_log_level(
@@ -142,5 +143,15 @@ impl MapView {
     /// without the window resizing.
     pub fn resize(&self) {
         self.state.borrow_mut().resize();
+    }
+
+    /// Sets the camera zoom level by multiplying the current zoom by `factor`.
+    ///
+    /// Zooming is performed relative to the center of the viewport.
+    /// The resulting zoom is clamped to the camera's
+    /// minimum and maximum limits.
+    #[wasm_bindgen(js_name = setZoom)]
+    pub fn set_zoom(&self, factor: f32) {
+        self.state.borrow_mut().camera.zoom(factor as f32);
     }
 }

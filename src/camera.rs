@@ -9,17 +9,17 @@ const FIT_MARGIN: f32 = 0.9;
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Pod, Zeroable)]
 pub struct ViewUniform {
-    center: [f32; 2],
-    scale: [f32; 2],
+    pub center: [f32; 2],
+    pub scale: [f32; 2],
 }
 
 /// `zoom` is CSS pixels per world unit (meters);
 /// the viewport is in CSS pixels.
 #[derive(Debug, Clone)]
 pub struct Camera {
-    center: [f32; 2],
-    zoom: f32,
-    viewport: [f32; 2],
+    pub center: [f32; 2],
+    pub zoom: f32,
+    pub viewport: [f32; 2],
 }
 
 impl Camera {
@@ -64,6 +64,10 @@ impl Camera {
         let after = self.screen_to_world(cursor_px);
         self.center[0] += before[0] - after[0];
         self.center[1] += before[1] - after[1];
+    }
+
+    pub fn zoom(&mut self, factor: f32) {
+        self.zoom = (self.zoom * factor).clamp(MIN_ZOOM, MAX_ZOOM);
     }
 
     pub fn uniform(&self) -> ViewUniform {
