@@ -66,6 +66,10 @@ impl Camera {
         self.center[1] += before[1] - after[1];
     }
 
+    pub fn zoom(&mut self, factor: f32) {
+        self.zoom = (self.zoom * factor).clamp(MIN_ZOOM, MAX_ZOOM);
+    }
+
     pub fn uniform(&self) -> ViewUniform {
         ViewUniform {
             center: self.center,
