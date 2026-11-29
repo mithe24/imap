@@ -144,4 +144,14 @@ impl MapView {
     pub fn resize(&self) {
         self.state.borrow_mut().resize();
     }
+
+    /// Sets the camera zoom level by multiplying the current zoom by `factor`.
+    ///
+    /// Zooming is performed relative to the center of the viewport.
+    /// The resulting zoom is clamped to the camera's
+    /// minimum and maximum limits.
+    #[wasm_bindgen(js_name = setZoom)]
+    pub fn set_zoom(&self, factor: f32) {
+        self.state.borrow_mut().camera.zoom(factor as f32);
+    }
 }
