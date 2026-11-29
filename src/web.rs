@@ -18,7 +18,8 @@ fn start() {
 }
 
 /// Sets log verbosity: `off`, `error`, `warn`, `info`, `debug` or `trace`.
-/// `app` applies to this library; `dependencies` (wgpu, naga, ...) is left unchanged when omitted.
+/// `app` applies to this library; `dependencies` (wgpu, naga, ...) is left
+/// unchanged when omitted.
 /// Defaults are `info` and `warn`.
 #[wasm_bindgen(js_name = setLogLevel)]
 pub fn set_log_level(
