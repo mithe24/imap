@@ -235,7 +235,7 @@ impl BatchBuilder {
 }
 
 /// GeoJSON rings repeat their first point at the end; drop that duplicate.
-fn open_ring(ring: &[LatLon]) -> &[LatLon] {
+pub fn open_ring(ring: &[LatLon]) -> &[LatLon] {
     match (ring.first(), ring.last()) {
         (Some(first), Some(last)) if ring.len() > 1 && first == last => {
             &ring[..ring.len() - 1]
