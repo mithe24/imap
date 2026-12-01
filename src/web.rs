@@ -7,6 +7,7 @@ use crate::camera::Camera;
 use crate::error::{Error, Result};
 use crate::geo::LatLon;
 use crate::input::Listener;
+use crate::overlay::Location;
 use crate::renderer::Renderer;
 use crate::state::State;
 use crate::{imdf, input, logging, state};
@@ -145,18 +146,23 @@ impl MapView {
     /// it moves.
     #[wasm_bindgen(js_name = setLocation)]
     pub fn set_location(&self, id: &str, lat: f64, lon: f64, ordinal: i32) {
-        todo!()
+        let location = Location {
+            id: id.into(),
+            position: LatLon { lat, lon },
+            ordinal,
+        };
+        self.state.borrow_mut().set_location(location);
     }
 
     // Returns whether a location with that id existed.
     #[wasm_bindgen(js_name = removeLocation)]
     pub fn remove_location(&self, id: &str) -> bool {
-        todo!();
+        self.state.borrow_mut().remove_location(id)
     }
 
     #[wasm_bindgen(js_name = clearLocations)]
     pub fn clear_locations(&self) {
-        todo!()
+        self.state.borrow_mut().clear_locations();
     }
 
     /// Draws the route between two rooms (by unit id) and returns its length
@@ -168,7 +174,8 @@ impl MapView {
         from: &str,
         to: &str,
     ) -> std::result::Result<f64, JsValue> {
-        todo!()
+        let length = self.state.borrow_mut().route_between_rooms(from, to)?;
+        Ok(f64::from(length))
     }
 
     /// Draws the route between from a location added with `setLocation` and
@@ -181,13 +188,17 @@ impl MapView {
         location_id: &str,
         to: &str,
     ) -> std::result::Result<f64, JsValue> {
-        todo!()
+        let length = self
+            .state
+            .borrow_mut()
+            .route_from_location(location_id, to)?;
+        Ok(f64::from(length))
     }
 
     /// Clears any routes currently being drawn.
     #[wasm_bindgen(js_name = clearRoute)]
     pub fn clear_route(&self) {
-        todo!();
+        self.state.borrow_mut().clear_route();
     }
 
     /// Re-syncs with the canvas size; needed when the canvas resizes
