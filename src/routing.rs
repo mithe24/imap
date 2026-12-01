@@ -317,11 +317,10 @@ fn into_route(stops: impl Iterator<Item = (i32, Point)>) -> Route {
     let mut last: Option<(i32, Point)> = None;
 
     for (ordinal, point) in stops {
-        if let Some((previous_ordinal, previous)) = last {
-            if previous_ordinal == ordinal {
+        if let Some((previous_ordinal, previous)) = last
+            && previous_ordinal == ordinal {
                 length += distance(previous, point);
             }
-        }
         if let Some(leg) = legs.last_mut().filter(|leg| leg.0 == ordinal) {
             leg.1.push(point);
         } else {
