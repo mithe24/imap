@@ -6,7 +6,9 @@ use crate::error::{Error, Result};
 use crate::geo::{self, LatLon, Projection};
 use crate::imdf::Indoor;
 use crate::mesh::{Bounds, Mesh};
+use crate::overlay::{self, Location};
 use crate::renderer::Renderer;
+use crate::routing::{Endpoint, Graph, Route};
 
 pub struct State {
     pub renderer: Renderer,
@@ -15,6 +17,9 @@ pub struct State {
     projection: Option<Projection>,
     levels: Box<[i32]>,
     level: i32,
+    graph: Option<Graph>,
+    locations: Vec<Location>,
+    route: Option<Route>,
 }
 
 impl State {
@@ -30,6 +35,9 @@ impl State {
             projection: None,
             levels: Box::default(),
             level: 0,
+            graph: None,
+            locations: Vec::new(),
+            route: None,
         }
     }
 
@@ -61,15 +69,15 @@ impl State {
         let projection = Projection::centered_on(origin);
         let mesh = Mesh::build(indoor, &projection)?;
 
-        self.levels = indoor.levels.iter().map(|l| l.ordinal).collect();
-        self.level = if self.levels.contains(&0) {
-            0
-        } else {
-            self.levels[0]
-        };
+        self.levels = indoor.ordinals();
+        self.level = indoor.default_ordinal();
+        log::info!("showing level {} of {:?}", self.level, self.levels);
         self.renderer.set_mesh(&mesh);
         self.camera.fit(mesh.bounds);
+        self.graph = Some(Graph::build(indoor, &projection));
         self.projection = Some(projection);
+        self.route = None;
+        self.refresh_overlay();
         self.redraw();
         Ok(())
     }
@@ -78,9 +86,117 @@ impl State {
         if !self.levels.contains(&ordinal) {
             return Err(Error::UnknownLevel(ordinal));
         }
+        log::debug!("switching to level {ordinal}");
         self.level = ordinal;
         self.redraw();
         Ok(())
+    }
+
+    pub fn set_location(&mut self, location: Location) {
+        log::debug!(
+            "location `{}` on level {} at {:.6}, {:.6}",
+            location.id,
+            location.ordinal,
+            location.position.lat,
+            location.position.lon
+        );
+        match self.locations.iter_mut().find(|l| l.id == location.id) {
+            Some(existing) => *existing = location,
+            None => self.locations.push(location),
+        }
+        self.refresh_overlay();
+        self.redraw();
+    }
+
+    pub fn remove_location(&mut self, id: &str) -> bool {
+        let before = self.locations.len();
+        self.locations.retain(|l| &*l.id != id);
+        let removed = self.locations.len() != before;
+        if removed {
+            self.refresh_overlay();
+            self.redraw();
+        }
+        removed
+    }
+
+    pub fn clear_locations(&mut self) {
+        self.locations.clear();
+        self.refresh_overlay();
+        self.redraw();
+    }
+
+    pub fn route_between_rooms(&mut self, from: &str, to: &str) -> Result<f32> {
+        let route = self
+            .graph
+            .as_ref()
+            .ok_or(Error::NoMapData)?
+            .route(Endpoint::Room(from), Endpoint::Room(to))?;
+        Ok(self.show_route(route))
+    }
+
+    pub fn route_from_location(
+        &mut self,
+        location_id: &str,
+        to: &str,
+    ) -> Result<f32> {
+        let projection = self.projection.ok_or(Error::NoMapData)?;
+        let location = self
+            .locations
+            .iter()
+            .find(|l| &*l.id == location_id)
+            .ok_or_else(|| {
+                let known: Vec<&str> =
+                    self.locations.iter().map(|l| &*l.id).collect();
+                log::warn!(
+                    "no location `{location_id}`; known locations: {known:?}"
+                );
+                Error::UnknownLocation(location_id.into())
+            })?;
+        let start = Endpoint::Point {
+            ordinal: location.ordinal,
+            position: projection.project(location.position),
+        };
+        let route = self
+            .graph
+            .as_ref()
+            .ok_or(Error::NoMapData)?
+            .route(start, Endpoint::Room(to))?;
+        Ok(self.show_route(route))
+    }
+
+    pub fn clear_route(&mut self) {
+        if self.route.take().is_some() {
+            self.refresh_overlay();
+            self.redraw();
+        }
+    }
+
+    fn show_route(&mut self, route: Route) -> f32 {
+        let length = route.length;
+        log::info!(
+            "route found: {length:.1} m over {} level(s)",
+            route.legs.len()
+        );
+        if let Some(first) = route.legs.first() {
+            self.level = first.ordinal;
+        }
+        self.route = Some(route);
+        self.refresh_overlay();
+        self.redraw();
+        length
+    }
+
+    fn refresh_overlay(&mut self) {
+        let Some(projection) = self.projection else {
+            return;
+        };
+        let overlay = overlay::build(
+            &self.locations,
+            self.route.as_ref(),
+            &projection,
+            &self.levels,
+        );
+        self.renderer.set_overlay(&overlay);
     }
 
     pub fn center_on(
@@ -109,8 +225,6 @@ impl State {
     }
 }
 
-/// Matches the canvas backing store to its CSS size times the device pixel
-/// ratio. Returns the CSS size, which is the camera's coordinate space.
 pub fn sync_canvas_size(canvas: &HtmlCanvasElement) -> [f32; 2] {
     let dpr = web_sys::window().map_or(1.0, |w| w.device_pixel_ratio());
     let (w, h) = (canvas.client_width().max(1), canvas.client_height().max(1));
