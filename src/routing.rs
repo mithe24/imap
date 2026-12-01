@@ -52,16 +52,16 @@ struct RoutedUnit {
     center: Point,
 }
 
-struct Node {
+struct NodeData {
     position: Point,
     ordinal: i32,
+    edges: Box<[(usize, f32)]>,
 }
 
 pub struct Graph {
     units: Box<[RoutedUnit]>,
-    nodes: Box<[Node]>,
-    members: Box<[Box<[usize]>]>,
-    edges: Box<[Box<[(usize, f32)]>]>,
+    nodes: Box<[NodeData]>,
+    unit_members: Box<[Box<[usize]>]>,
 }
 
 struct Resolved {
@@ -108,16 +108,17 @@ impl Graph {
             }
         }
 
-        let mut nodes: Vec<Node> = Vec::new();
-        let mut members: Vec<Vec<usize>> = vec![Vec::new(); units.len()];
+        let mut nodes: Vec<NodeData> = Vec::new();
+        let mut unit_members: Vec<Vec<usize>> = vec![Vec::new(); units.len()];
 
         let mut vertical: Vec<usize> = Vec::new();
         for (index, unit) in units.iter().enumerate() {
             if level_change_cost(unit.kind).is_some() {
-                members[index].push(nodes.len());
-                nodes.push(Node {
+                unit_members[index].push(nodes.len());
+                nodes.push(NodeData {
                     position: unit.center,
                     ordinal: unit.ordinal,
+                    edges: Box::default(),
                 });
                 vertical.push(index);
             }
@@ -151,20 +152,23 @@ impl Graph {
                     );
                     continue;
                 }
-                for &u in &touching {
-                    members[u].push(nodes.len());
+
+                for &unit in &touching {
+                    unit_members[unit].push(nodes.len());
                 }
-                nodes.push(Node {
+
+                nodes.push(NodeData {
                     position: middle,
                     ordinal: level.ordinal,
+                    edges: Box::default(),
                 });
             }
         }
 
         let mut edges: Vec<Vec<(usize, f32)>> = vec![Vec::new(); nodes.len()];
-        for unit_members in &members {
-            for (i, &a) in unit_members.iter().enumerate() {
-                for &b in &unit_members[i + 1..] {
+        for members in &unit_members {
+            for (i, &a) in members.iter().enumerate() {
+                for &b in &members[i + 1..] {
                     let cost = distance(nodes[a].position, nodes[b].position);
                     edges[a].push((b, cost));
                     edges[b].push((a, cost));
@@ -172,7 +176,7 @@ impl Graph {
             }
         }
 
-        let node_of = |unit: usize| members[unit][0];
+        let node_of = |unit: usize| unit_members[unit][0];
         for (i, &a) in vertical.iter().enumerate() {
             for &b in &vertical[i + 1..] {
                 let (ua, ub) = (&units[a], &units[b]);
@@ -181,12 +185,18 @@ impl Graph {
                     || contains_any(&ub.shape, ua.center);
                 if ua.kind == ub.kind && neighbours && overlap {
                     let cost = level_change_cost(ua.kind).unwrap_or_default();
-                    edges[node_of(a)].push((node_of(b), cost));
-                    edges[node_of(b)].push((node_of(a), cost));
+
+                    let (a, b) = (node_of(a), node_of(b));
+
+                    edges[a].push((b, cost));
+                    edges[b].push((a, cost));
                 }
             }
         }
 
+        for (node, edges) in nodes.iter_mut().zip(edges) {
+            node.edges = edges.into_boxed_slice();
+        }
         log::debug!(
             "route graph: {} unit(s), {} node(s), {} level link(s)",
             units.len(),
@@ -197,8 +207,10 @@ impl Graph {
         Self {
             units: units.into(),
             nodes: nodes.into(),
-            members: members.into_iter().map(Vec::into_boxed_slice).collect(),
-            edges: edges.into_iter().map(Vec::into_boxed_slice).collect(),
+            unit_members: unit_members
+                .into_iter()
+                .map(Vec::into_boxed_slice)
+                .collect(),
         }
     }
 
@@ -210,7 +222,7 @@ impl Graph {
         let (start_id, end_id) = (node_count, node_count + 1);
 
         let mut end_link: Vec<Option<f32>> = vec![None; node_count];
-        for &node in self.members[end.unit].iter() {
+        for &node in self.unit_members[end.unit].iter() {
             end_link[node] =
                 Some(distance(self.nodes[node].position, end.position));
         }
@@ -240,7 +252,7 @@ impl Graph {
             };
 
             if node == start_id {
-                for &member in self.members[start.unit].iter() {
+                for &member in self.unit_members[start.unit].iter() {
                     relax(
                         member,
                         distance(start.position, self.nodes[member].position),
@@ -250,7 +262,7 @@ impl Graph {
                     relax(end_id, distance(start.position, end.position));
                 }
             } else {
-                for &(next, step) in self.edges[node].iter() {
+                for &(next, step) in self.nodes[node].edges.iter() {
                     relax(next, step);
                 }
                 if let Some(step) = end_link[node] {
@@ -318,9 +330,10 @@ fn into_route(stops: impl Iterator<Item = (i32, Point)>) -> Route {
 
     for (ordinal, point) in stops {
         if let Some((previous_ordinal, previous)) = last
-            && previous_ordinal == ordinal {
-                length += distance(previous, point);
-            }
+            && previous_ordinal == ordinal
+        {
+            length += distance(previous, point);
+        }
         if let Some(leg) = legs.last_mut().filter(|leg| leg.0 == ordinal) {
             leg.1.push(point);
         } else {
@@ -441,12 +454,16 @@ fn contains_any(shapes: &[Shape], p: Point) -> bool {
 
 fn segment_distance(p: Point, a: Point, b: Point) -> f32 {
     let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+
     let length_sq = dx * dx + dy * dy;
+
     if length_sq == 0.0 {
         return distance(p, a);
     }
+
     let t =
         (((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / length_sq).clamp(0.0, 1.0);
+
     distance(p, [a[0] + t * dx, a[1] + t * dy])
 }
 
