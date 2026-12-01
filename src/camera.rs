@@ -11,6 +11,8 @@ const FIT_MARGIN: f32 = 0.9;
 pub struct ViewUniform {
     pub center: [f32; 2],
     pub scale: [f32; 2],
+    pub pixel: [f32; 2],
+    pub pad: [f32; 2],
 }
 
 /// `zoom` is CSS pixels per world unit (meters);
@@ -77,6 +79,8 @@ impl Camera {
                 2.0 * self.zoom / self.viewport[0],
                 2.0 * self.zoom / self.viewport[1],
             ],
+            pixel: [2.0 / self.viewport[0], 2.0 / self.viewport[1]],
+            pad: [0.0; 2],
         }
     }
 
