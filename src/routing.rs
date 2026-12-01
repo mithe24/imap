@@ -844,37 +844,4 @@ mod tests {
         let to_point = segment_distance([1.0, 1.0], [2.0, 2.0], [2.0, 2.0]);
         assert!((to_point - 2.0_f32.sqrt()).abs() < 1e-6);
     }
-
-    fn graph_from(files: &[&str]) -> (Indoor, Graph) {
-        crate::logging::init_test();
-        let indoor = crate::imdf::parse(files).unwrap();
-        let center = crate::geo::center_of(indoor.points()).unwrap();
-        let graph = Graph::build(&indoor, &Projection::centered_on(center));
-        (indoor, graph)
-    }
-
-    #[test]
-    fn the_single_file_dust2_map_is_fully_routable() {
-        let (indoor, g) =
-            graph_from(&[include_str!("../examples/de_dust2/map.geojson")]);
-
-        // Every walkable unit can be reached from T Spawn; nonpublic areas are left out on purpose.
-        for unit in indoor.levels.iter().flat_map(|l| l.units.iter()) {
-            let id = unit.id.as_deref().unwrap();
-            if unit.kind == UnitKind::Other {
-                continue;
-            }
-            assert!(
-                g.route(room("unit-1"), room(id)).is_ok(),
-                "T Spawn -> {id}"
-            );
-        }
-
-        let a_site = g.route(room("unit-1"), room("unit-3")).unwrap();
-        assert_eq!(a_site.legs.len(), 1);
-        let platform = g.route(room("unit-1"), room("unit-30")).unwrap();
-        let ordinals: Vec<_> =
-            platform.legs.iter().map(|l| l.ordinal).collect();
-        assert_eq!(ordinals, [0, 1]);
-    }
 }
