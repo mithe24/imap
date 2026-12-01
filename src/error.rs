@@ -43,6 +43,14 @@ pub enum Error {
     SurfaceValidation,
     #[error("invalid log level: {0}")]
     InvalidLogLevel(Box<str>),
+    #[error("no walkable route between the two places")]
+    NoRoute,
+    #[error("unknown room id `{0}`")]
+    UnknownRoom(Box<str>),
+    #[error("unknown location id `{0}`")]
+    UnknownLocation(Box<str>),
+    #[error("the point on level {ordinal} is not inside any unit")]
+    NotInsideAnyUnit { ordinal: i32 },
 }
 
 #[cfg(target_arch = "wasm32")]
