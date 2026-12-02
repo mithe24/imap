@@ -65,6 +65,17 @@
         ["To A Platform (upper)", "unit-30"]
       ],
     },
+    polygons: {
+      file: "./examples/polygons/map.geojson",
+      center: { lat: 0.00016188, lon: 0.0004047, width: 120 },
+      me: { lat: 0.00018886, lon: 0.00002698, ordinal: 0 },
+      rooms: [
+        ["Room L east (round the L)", "room-l-east"],
+        ["Room U right (round the U)", "room-u-right"],
+        ["U hall", "hall-u"],
+        ["Room C east (round the hole)", "room-c-east"]
+      ],
+    },
   };
   const sample =
     MAPS[new URLSearchParams(location.search).get("map")
