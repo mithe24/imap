@@ -209,7 +209,9 @@
       const map = await MapView.create(
         document.getElementById("map")
       );
-      map.onRoomClick(({ roomId }) => say(roomId));
+      map.onRoomClick(({ roomId, ordinal }) => {
+        say(`roomId: ${roomId}, ordinal: ${ordinal}`);
+      })
       const response = await fetch(sample.file);
       if (!response.ok) {
         throw new Error(
