@@ -202,6 +202,11 @@ impl Graph {
         }
     }
 
+    pub fn room_center(&self, id: &str) -> Result<(i32, Point)> {
+        let room = self.resolve(Endpoint::Room(id))?;
+        Ok((room.ordinal, room.position))
+    }
+
     pub fn room_at(&self, ordinal: i32, point: Point) -> Option<&str> {
         let unit = self.units.iter().rev().find(|unit| {
             unit.ordinal == ordinal && contains_any(&unit.shape, point)
