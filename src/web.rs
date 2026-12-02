@@ -39,6 +39,7 @@ pub fn set_log_level(
 #[wasm_bindgen]
 pub struct MapView {
     state: Rc<RefCell<State>>,
+    hooks: Rc<RefCell<input::RoomHooks>>,
     _listeners: Box<[Listener]>,
 }
 
@@ -58,10 +59,11 @@ impl MapView {
             Camera::new(viewport),
             canvas.clone(),
         )));
-        let listeners = input::attach(&canvas, &window, &state)?;
+        let hooks = Rc::default();
+        let listeners = input::attach(&canvas, &window, &state, &hooks)?;
         state.borrow().redraw();
 
-        Ok(Self { state, _listeners: listeners })
+        Ok(Self { state, hooks, _listeners: listeners })
     }
 }
 
@@ -71,6 +73,18 @@ impl MapView {
         canvas: HtmlCanvasElement,
     ) -> std::result::Result<MapView, JsValue> {
         Self::init(canvas).await.map_err(JsValue::from)
+    }
+
+    /// Calls callback({ roomId, ordinal }) on a room click or tap.
+    #[wasm_bindgen(js_name = onRoomClick)]
+    pub fn on_room_click(&self, callback: js_sys::Function) -> u32 {
+        self.hooks.borrow_mut().register(callback)
+    }
+
+    /// Removes the registration returned by onRoomClick.
+    #[wasm_bindgen(js_name = offRoomClick)]
+    pub fn off_room_click(&self, handle: u32) -> bool {
+        self.hooks.borrow_mut().callbacks.remove(&handle).is_some()
     }
 
     /// Loads IMDF GeoJSON files (level, unit, opening, building) and fits

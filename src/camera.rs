@@ -80,7 +80,7 @@ impl Camera {
         }
     }
 
-    fn screen_to_world(&self, p: [f32; 2]) -> [f32; 2] {
+    pub fn screen_to_world(&self, p: [f32; 2]) -> [f32; 2] {
         [
             self.center[0] + (p[0] - self.viewport[0] / 2.0) / self.zoom,
             self.center[1] - (p[1] - self.viewport[1] / 2.0) / self.zoom,

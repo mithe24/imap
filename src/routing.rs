@@ -543,6 +543,13 @@ impl Graph {
                 .ok_or(Error::NotInsideAnyUnit { ordinal }),
         }
     }
+
+    pub fn room_at(&self, ordinal: i32, point: Point) -> Option<&str> {
+        let unit = self.units.iter().rev().find(|unit| {
+            unit.ordinal == ordinal && contains_any(&unit.shape, point)
+        })?;
+        (unit.kind == UnitKind::Room).then_some(unit.id.as_deref()).flatten()
+    }
 }
 
 fn into_route(stops: impl Iterator<Item = (i32, Point)>) -> Route {
@@ -878,6 +885,24 @@ mod tests {
             ],
             vec![door(1.0, 0.4, 1.0, 0.6), door(2.0, 0.4, 2.0, 0.6)],
         )]
+    }
+
+    #[test]
+    fn picking_respects_floor_holes_and_draw_order() {
+        let outer = unit("outer", UnitKind::Room, 0., 0., 4., 4.);
+        let mut inner = unit("inner", UnitKind::Room, 1., 1., 3., 3.);
+        let hole = unit("", UnitKind::Room, 1.5, 1.5, 2.5, 2.5);
+        inner.shape[0].rings = vec![
+            inner.shape[0].rings[0].clone(),
+            hole.shape[0].rings[0].clone(),
+        ]
+        .into();
+        let graph = graph(vec![level(0, vec![outer, inner], vec![])]);
+        let pick = |floor, x| graph.room_at(floor, origin().project(at(x, x)));
+        assert_eq!(pick(0, 1.25), Some("inner"));
+        assert_eq!(pick(0, 2.), Some("outer"));
+        assert_eq!(pick(1, 2.), None);
+        assert_eq!(pick(0, 5.), None);
     }
 
     #[test]
