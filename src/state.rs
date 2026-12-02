@@ -1,4 +1,3 @@
-use wasm_bindgen::JsValue;
 use web_sys::HtmlCanvasElement;
 
 use crate::camera::Camera;
@@ -28,6 +27,7 @@ impl State {
         camera: Camera,
         canvas: HtmlCanvasElement,
     ) -> Self {
+        log::debug!("initializing map state");
         Self {
             renderer,
             camera,
@@ -42,8 +42,9 @@ impl State {
     }
 
     pub fn redraw(&self) {
+        log::trace!("redrawing level {}", self.level);
         if let Err(e) = self.renderer.render(&self.camera, self.level) {
-            web_sys::console::error_1(&JsValue::from(e));
+            log::error!("failed to draw level {}: {e}", self.level);
         }
     }
 
@@ -56,16 +57,22 @@ impl State {
     }
 
     pub fn room_at(&self, pixel: [f32; 2]) -> Option<(i32, String)> {
+        log::trace!(
+            "looking up room at pixel {pixel:?} on level {}",
+            self.level
+        );
         let point = self.camera.screen_to_world(pixel);
         let id = self.graph.as_ref()?.room_at(self.level, point)?;
         Some((self.level, id.to_owned()))
     }
 
     pub fn levels(&self) -> &[i32] {
+        log::trace!("available levels: {:?}", self.levels);
         &self.levels
     }
 
     pub fn level(&self) -> i32 {
+        log::trace!("current level: {}", self.level);
         self.level
     }
 
@@ -117,6 +124,7 @@ impl State {
         let before = self.locations.len();
         self.locations.retain(|l| &*l.id != id);
         let removed = self.locations.len() != before;
+        log::debug!("remove location `{id}`: removed={removed}");
         if removed {
             self.refresh_overlay();
             self.redraw();
@@ -125,12 +133,14 @@ impl State {
     }
 
     pub fn clear_locations(&mut self) {
+        log::debug!("cleared locations");
         self.locations.clear();
         self.refresh_overlay();
         self.redraw();
     }
 
     pub fn route_between_rooms(&mut self, from: &str, to: &str) -> Result<f32> {
+        log::debug!("routing from room `{from}` to room `{to}`");
         let route = self
             .graph
             .as_ref()
@@ -145,6 +155,7 @@ impl State {
         to: &str,
     ) -> Result<f32> {
         let projection = self.projection.ok_or(Error::NoMapData)?;
+        log::debug!("routing from location `{location_id}` to room `{to}`");
         let location = self
             .locations
             .iter()
@@ -171,6 +182,7 @@ impl State {
 
     pub fn clear_route(&mut self) {
         if self.route.take().is_some() {
+            log::debug!("cleared route");
             self.refresh_overlay();
             self.redraw();
         }
@@ -201,6 +213,7 @@ impl State {
             &projection,
             &self.levels,
         );
+        log::trace!("uploading overlays for {} levels", overlay.len());
         self.renderer.set_overlay(&overlay);
     }
 
@@ -210,6 +223,9 @@ impl State {
         visible_width: Option<f32>,
     ) -> Result<()> {
         let projection = self.projection.ok_or(Error::NoMapData)?;
+        log::debug!(
+            "centering on {at:?}, requested width in meters: {visible_width:?}"
+        );
         self.camera.look_at(projection.project(at), visible_width);
         self.redraw();
         Ok(())
@@ -221,6 +237,7 @@ impl State {
         north_east: LatLon,
     ) -> Result<()> {
         let projection = self.projection.ok_or(Error::NoMapData)?;
+        log::debug!("fitting bounds from {south_west:?} to {north_east:?}");
         self.camera.fit(Bounds {
             min: projection.project(south_west),
             max: projection.project(north_east),
