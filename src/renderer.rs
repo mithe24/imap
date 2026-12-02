@@ -4,6 +4,7 @@ use wgpu::util::{BufferInitDescriptor, DeviceExt};
 use crate::camera::{Camera, ViewUniform};
 use crate::error::{Error, Result};
 use crate::mesh::{Batch, Mesh, Vertex};
+use crate::overlay::{LevelOverlay, Marker, Segment};
 
 const CLEAR_COLOR: wgpu::Color = wgpu::Color {
     r: 0.06,
@@ -13,6 +14,26 @@ const CLEAR_COLOR: wgpu::Color = wgpu::Color {
 };
 const VERTEX_ATTRS: [wgpu::VertexAttribute; 2] =
     wgpu::vertex_attr_array![0 => Float32x2, 1 => Unorm8x4];
+
+const MARKER_ATTRS: [wgpu::VertexAttribute; 3] =
+    wgpu::vertex_attr_array![0 => Float32x2, 1 => Unorm8x4, 2 => Float32];
+const SEGMENT_ATTRS: [wgpu::VertexAttribute; 4] = wgpu::vertex_attr_array![
+    0 => Float32x2,
+    1 => Float32x2,
+    2 => Unorm8x4,
+    3 => Float32
+];
+
+struct GpuInstances {
+    buffer: wgpu::Buffer,
+    count: u32,
+}
+
+struct GpuOverlay {
+    ordinal: i32,
+    segments: Option<GpuInstances>,
+    markers: Option<GpuInstances>,
+}
 
 struct GpuBatch {
     vertices: wgpu::Buffer,
@@ -33,9 +54,12 @@ pub struct Renderer {
     config: wgpu::SurfaceConfiguration,
     fill_pipeline: wgpu::RenderPipeline,
     line_pipeline: wgpu::RenderPipeline,
+    segment_pipeline: wgpu::RenderPipeline,
+    marker_pipeline: wgpu::RenderPipeline,
     view_buffer: wgpu::Buffer,
     view_bind_group: wgpu::BindGroup,
     levels: Box<[GpuLevel]>,
+    overlay: Box<[GpuOverlay]>,
 }
 
 impl Renderer {
@@ -121,6 +145,31 @@ impl Renderer {
             wgpu::PrimitiveTopology::LineList,
         );
 
+        let segment_pipeline = create_instanced_pipeline(
+            &device,
+            &bind_group_layout,
+            config.format,
+            "vs_segment",
+            "fs_main",
+            wgpu::VertexBufferLayout {
+                array_stride: std::mem::size_of::<Segment>() as u64,
+                step_mode: wgpu::VertexStepMode::Instance,
+                attributes: &SEGMENT_ATTRS,
+            },
+        );
+        let marker_pipeline = create_instanced_pipeline(
+            &device,
+            &bind_group_layout,
+            config.format,
+            "vs_marker",
+            "fs_marker",
+            wgpu::VertexBufferLayout {
+                array_stride: std::mem::size_of::<Marker>() as u64,
+                step_mode: wgpu::VertexStepMode::Instance,
+                attributes: &MARKER_ATTRS,
+            },
+        );
+
         Ok(Self {
             surface,
             device,
@@ -128,9 +177,12 @@ impl Renderer {
             config,
             fill_pipeline,
             line_pipeline,
+            segment_pipeline,
+            marker_pipeline,
             view_buffer,
             view_bind_group,
             levels: Box::default(),
+            overlay: Box::default(),
         })
     }
 
@@ -144,6 +196,35 @@ impl Renderer {
                 lines: self.upload(&level.lines),
             })
             .collect();
+    }
+
+    pub fn set_overlay(&mut self, overlay: &[LevelOverlay]) {
+        log::debug!("uploading overlay for {} level(s)", overlay.len());
+        self.overlay = overlay
+            .iter()
+            .map(|level| GpuOverlay {
+                ordinal: level.ordinal,
+                segments: self.upload_instances(&level.segments),
+                markers: self.upload_instances(&level.markers),
+            })
+            .collect();
+    }
+
+    fn upload_instances<T: bytemuck::Pod>(
+        &self,
+        instances: &[T],
+    ) -> Option<GpuInstances> {
+        if instances.is_empty() {
+            return None;
+        }
+        Some(GpuInstances {
+            buffer: self.device.create_buffer_init(&BufferInitDescriptor {
+                label: Some("instances"),
+                contents: bytemuck::cast_slice(instances),
+                usage: wgpu::BufferUsages::VERTEX,
+            }),
+            count: instances.len() as u32,
+        })
     }
 
     fn upload(&self, batch: &Batch) -> Option<GpuBatch> {
@@ -232,6 +313,19 @@ impl Renderer {
                     pass.draw_indexed(0..batch.index_count, 0, 0..1);
                 }
             }
+            if let Some(overlay) =
+                self.overlay.iter().find(|o| o.ordinal == level)
+            {
+                for (pipeline, instances) in [
+                    (&self.segment_pipeline, &overlay.segments),
+                    (&self.marker_pipeline, &overlay.markers),
+                ] {
+                    let Some(instances) = instances else { continue };
+                    pass.set_pipeline(pipeline);
+                    pass.set_vertex_buffer(0, instances.buffer.slice(..));
+                    pass.draw(0..6, 0..instances.count);
+                }
+            }
         }
         self.queue.submit([encoder.finish()]);
         self.queue.present(frame);
@@ -277,6 +371,46 @@ fn create_pipeline(
             topology,
             ..Default::default()
         },
+        depth_stencil: None,
+        multisample: wgpu::MultisampleState::default(),
+        multiview_mask: None,
+        cache: None,
+    })
+}
+
+fn create_instanced_pipeline(
+    device: &wgpu::Device,
+    bind_group_layout: &wgpu::BindGroupLayout,
+    format: wgpu::TextureFormat,
+    vertex_entry: &str,
+    fragment_entry: &str,
+    instance_layout: wgpu::VertexBufferLayout,
+) -> wgpu::RenderPipeline {
+    let shader =
+        device.create_shader_module(wgpu::include_wgsl!("shader.wgsl"));
+    let layout =
+        device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: None,
+            bind_group_layouts: &[Some(bind_group_layout)],
+            immediate_size: 0,
+        });
+
+    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some(vertex_entry),
+        layout: Some(&layout),
+        vertex: wgpu::VertexState {
+            module: &shader,
+            entry_point: Some(vertex_entry),
+            compilation_options: Default::default(),
+            buffers: &[Some(instance_layout)],
+        },
+        fragment: Some(wgpu::FragmentState {
+            module: &shader,
+            entry_point: Some(fragment_entry),
+            compilation_options: Default::default(),
+            targets: &[Some(format.into())],
+        }),
+        primitive: wgpu::PrimitiveState::default(),
         depth_stencil: None,
         multisample: wgpu::MultisampleState::default(),
         multiview_mask: None,

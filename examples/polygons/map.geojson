@@ -1,0 +1,757 @@
+{
+    "type": "FeatureCollection",
+    "features": [
+        {
+            "type": "Feature",
+            "id": "building-1",
+            "feature_type": "building",
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [
+                    [
+                        [
+                            0.0,
+                            0.0
+                        ],
+                        [
+                            0.000809389,
+                            0.0
+                        ],
+                        [
+                            0.000809389,
+                            0.000323756
+                        ],
+                        [
+                            0.0,
+                            0.000323756
+                        ],
+                        [
+                            0.0,
+                            0.0
+                        ]
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "unspecified",
+                "name": {
+                    "en": "Polygon test"
+                }
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "level-0",
+            "feature_type": "level",
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [
+                    [
+                        [
+                            0.0,
+                            0.0
+                        ],
+                        [
+                            0.000809389,
+                            0.0
+                        ],
+                        [
+                            0.000809389,
+                            0.000323756
+                        ],
+                        [
+                            0.0,
+                            0.000323756
+                        ],
+                        [
+                            0.0,
+                            0.0
+                        ]
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "unspecified",
+                "ordinal": 0,
+                "outdoor": false,
+                "short_name": {
+                    "en": "0"
+                },
+                "building_ids": [
+                    "building-1"
+                ]
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "hall-l",
+            "feature_type": "unit",
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [
+                    [
+                        [
+                            0.0,
+                            0.0
+                        ],
+                        [
+                            0.000161878,
+                            0.0
+                        ],
+                        [
+                            0.000161878,
+                            5.3959e-05
+                        ],
+                        [
+                            5.3959e-05,
+                            5.3959e-05
+                        ],
+                        [
+                            5.3959e-05,
+                            0.000161878
+                        ],
+                        [
+                            0.0,
+                            0.000161878
+                        ],
+                        [
+                            0.0,
+                            0.0
+                        ]
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "walkway",
+                "level_id": "level-0",
+                "restriction": null,
+                "name": {
+                    "en": "L corridor"
+                }
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "room-l-north",
+            "feature_type": "unit",
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [
+                    [
+                        [
+                            0.0,
+                            0.000161878
+                        ],
+                        [
+                            5.3959e-05,
+                            0.000161878
+                        ],
+                        [
+                            5.3959e-05,
+                            0.000215837
+                        ],
+                        [
+                            0.0,
+                            0.000215837
+                        ],
+                        [
+                            0.0,
+                            0.000161878
+                        ]
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "room",
+                "level_id": "level-0",
+                "restriction": null,
+                "name": {
+                    "en": "Room L north"
+                }
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "room-l-east",
+            "feature_type": "unit",
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [
+                    [
+                        [
+                            0.000161878,
+                            0.0
+                        ],
+                        [
+                            0.000215837,
+                            0.0
+                        ],
+                        [
+                            0.000215837,
+                            5.3959e-05
+                        ],
+                        [
+                            0.000161878,
+                            5.3959e-05
+                        ],
+                        [
+                            0.000161878,
+                            0.0
+                        ]
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "room",
+                "level_id": "level-0",
+                "restriction": null,
+                "name": {
+                    "en": "Room L east"
+                }
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "door-l-north",
+            "feature_type": "opening",
+            "geometry": {
+                "type": "LineString",
+                "coordinates": [
+                    [
+                        1.7986e-05,
+                        0.000161878
+                    ],
+                    [
+                        3.5973e-05,
+                        0.000161878
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "pedestrian",
+                "level_id": "level-0",
+                "door": {
+                    "type": "open"
+                }
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "door-l-east",
+            "feature_type": "opening",
+            "geometry": {
+                "type": "LineString",
+                "coordinates": [
+                    [
+                        0.000161878,
+                        1.7986e-05
+                    ],
+                    [
+                        0.000161878,
+                        3.5973e-05
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "pedestrian",
+                "level_id": "level-0",
+                "door": {
+                    "type": "open"
+                }
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "link-1",
+            "feature_type": "unit",
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [
+                    [
+                        [
+                            0.000215837,
+                            0.0
+                        ],
+                        [
+                            0.000269796,
+                            0.0
+                        ],
+                        [
+                            0.000269796,
+                            5.3959e-05
+                        ],
+                        [
+                            0.000215837,
+                            5.3959e-05
+                        ],
+                        [
+                            0.000215837,
+                            0.0
+                        ]
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "walkway",
+                "level_id": "level-0",
+                "restriction": null,
+                "name": {
+                    "en": "Link 1"
+                }
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "door-link-1a",
+            "feature_type": "opening",
+            "geometry": {
+                "type": "LineString",
+                "coordinates": [
+                    [
+                        0.000215837,
+                        1.7986e-05
+                    ],
+                    [
+                        0.000215837,
+                        3.5973e-05
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "pedestrian",
+                "level_id": "level-0",
+                "door": {
+                    "type": "open"
+                }
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "door-link-1b",
+            "feature_type": "opening",
+            "geometry": {
+                "type": "LineString",
+                "coordinates": [
+                    [
+                        0.000269796,
+                        1.7986e-05
+                    ],
+                    [
+                        0.000269796,
+                        3.5973e-05
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "pedestrian",
+                "level_id": "level-0",
+                "door": {
+                    "type": "open"
+                }
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "hall-u",
+            "feature_type": "unit",
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [
+                    [
+                        [
+                            0.000269796,
+                            0.0
+                        ],
+                        [
+                            0.000431674,
+                            0.0
+                        ],
+                        [
+                            0.000431674,
+                            0.000161878
+                        ],
+                        [
+                            0.000377715,
+                            0.000161878
+                        ],
+                        [
+                            0.000377715,
+                            5.3959e-05
+                        ],
+                        [
+                            0.000323756,
+                            5.3959e-05
+                        ],
+                        [
+                            0.000323756,
+                            0.000161878
+                        ],
+                        [
+                            0.000269796,
+                            0.000161878
+                        ],
+                        [
+                            0.000269796,
+                            0.0
+                        ]
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "walkway",
+                "level_id": "level-0",
+                "restriction": null,
+                "name": {
+                    "en": "U hall"
+                }
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "room-u-left",
+            "feature_type": "unit",
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [
+                    [
+                        [
+                            0.000269796,
+                            0.000161878
+                        ],
+                        [
+                            0.000323756,
+                            0.000161878
+                        ],
+                        [
+                            0.000323756,
+                            0.000215837
+                        ],
+                        [
+                            0.000269796,
+                            0.000215837
+                        ],
+                        [
+                            0.000269796,
+                            0.000161878
+                        ]
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "room",
+                "level_id": "level-0",
+                "restriction": null,
+                "name": {
+                    "en": "Room U left"
+                }
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "room-u-right",
+            "feature_type": "unit",
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [
+                    [
+                        [
+                            0.000377715,
+                            0.000161878
+                        ],
+                        [
+                            0.000431674,
+                            0.000161878
+                        ],
+                        [
+                            0.000431674,
+                            0.000215837
+                        ],
+                        [
+                            0.000377715,
+                            0.000215837
+                        ],
+                        [
+                            0.000377715,
+                            0.000161878
+                        ]
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "room",
+                "level_id": "level-0",
+                "restriction": null,
+                "name": {
+                    "en": "Room U right"
+                }
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "door-u-left",
+            "feature_type": "opening",
+            "geometry": {
+                "type": "LineString",
+                "coordinates": [
+                    [
+                        0.000287783,
+                        0.000161878
+                    ],
+                    [
+                        0.000305769,
+                        0.000161878
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "pedestrian",
+                "level_id": "level-0",
+                "door": {
+                    "type": "open"
+                }
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "door-u-right",
+            "feature_type": "opening",
+            "geometry": {
+                "type": "LineString",
+                "coordinates": [
+                    [
+                        0.000395702,
+                        0.000161878
+                    ],
+                    [
+                        0.000413688,
+                        0.000161878
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "pedestrian",
+                "level_id": "level-0",
+                "door": {
+                    "type": "open"
+                }
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "link-2",
+            "feature_type": "unit",
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [
+                    [
+                        [
+                            0.000431674,
+                            0.0
+                        ],
+                        [
+                            0.000485634,
+                            0.0
+                        ],
+                        [
+                            0.000485634,
+                            5.3959e-05
+                        ],
+                        [
+                            0.000431674,
+                            5.3959e-05
+                        ],
+                        [
+                            0.000431674,
+                            0.0
+                        ]
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "walkway",
+                "level_id": "level-0",
+                "restriction": null,
+                "name": {
+                    "en": "Link 2"
+                }
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "door-link-2a",
+            "feature_type": "opening",
+            "geometry": {
+                "type": "LineString",
+                "coordinates": [
+                    [
+                        0.000431674,
+                        1.7986e-05
+                    ],
+                    [
+                        0.000431674,
+                        3.5973e-05
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "pedestrian",
+                "level_id": "level-0",
+                "door": {
+                    "type": "open"
+                }
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "door-link-2b",
+            "feature_type": "opening",
+            "geometry": {
+                "type": "LineString",
+                "coordinates": [
+                    [
+                        0.000485634,
+                        1.7986e-05
+                    ],
+                    [
+                        0.000485634,
+                        3.5973e-05
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "pedestrian",
+                "level_id": "level-0",
+                "door": {
+                    "type": "open"
+                }
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "courtyard",
+            "feature_type": "unit",
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [
+                    [
+                        [
+                            0.000485634,
+                            0.0
+                        ],
+                        [
+                            0.00075543,
+                            0.0
+                        ],
+                        [
+                            0.00075543,
+                            0.000269796
+                        ],
+                        [
+                            0.000485634,
+                            0.000269796
+                        ],
+                        [
+                            0.000485634,
+                            0.0
+                        ]
+                    ],
+                    [
+                        [
+                            0.000566573,
+                            8.0939e-05
+                        ],
+                        [
+                            0.000674491,
+                            8.0939e-05
+                        ],
+                        [
+                            0.000674491,
+                            0.000188858
+                        ],
+                        [
+                            0.000566573,
+                            0.000188858
+                        ],
+                        [
+                            0.000566573,
+                            8.0939e-05
+                        ]
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "room",
+                "level_id": "level-0",
+                "restriction": null,
+                "name": {
+                    "en": "Courtyard"
+                }
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "room-c-east",
+            "feature_type": "unit",
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [
+                    [
+                        [
+                            0.00075543,
+                            0.000107919
+                        ],
+                        [
+                            0.000809389,
+                            0.000107919
+                        ],
+                        [
+                            0.000809389,
+                            0.000161878
+                        ],
+                        [
+                            0.00075543,
+                            0.000161878
+                        ],
+                        [
+                            0.00075543,
+                            0.000107919
+                        ]
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "room",
+                "level_id": "level-0",
+                "restriction": null,
+                "name": {
+                    "en": "Room C east"
+                }
+            }
+        },
+        {
+            "type": "Feature",
+            "id": "door-c-east",
+            "feature_type": "opening",
+            "geometry": {
+                "type": "LineString",
+                "coordinates": [
+                    [
+                        0.00075543,
+                        0.000125905
+                    ],
+                    [
+                        0.00075543,
+                        0.000143891
+                    ]
+                ]
+            },
+            "properties": {
+                "category": "pedestrian",
+                "level_id": "level-0",
+                "door": {
+                    "type": "open"
+                }
+            }
+        }
+    ]
+}

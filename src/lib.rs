@@ -6,6 +6,8 @@ mod geo;
 mod imdf;
 mod logging;
 mod mesh;
+mod overlay;
+mod routing;
 
 #[cfg(target_arch = "wasm32")]
 mod input;

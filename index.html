@@ -1,35 +1,138 @@
 <!doctype html>
 <meta charset="utf-8">
 <style>
-  html, body { margin: 0; height: 100%; background: #0f1217; font: 14px system-ui, sans-serif; }
-  canvas { width: 100vw; height: 100vh; display: block; touch-action: none; }
-  #levels { position: fixed; top: 12px; left: 12px; display: flex; gap: 6px; }
-  #levels button { padding: 6px 12px; border: 0; border-radius: 6px; background: #2a313c; color: #dde; cursor: pointer; }
-  #levels button.active { background: #4a68a0; }
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #0f1217;
+    font: 14px system-ui, sans-serif;
+  }
+  canvas {
+    width: 100vw;
+    height: 100vh;
+    display: block;
+    touch-action: none;
+  }
+  #bar {
+    position: fixed;
+    top: 12px;
+    left: 12px;
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  #bar button {
+    padding: 6px 12px;
+    border: 0;
+    border-radius: 6px;
+    background: #2a313c;
+    color: #dde;
+    cursor: pointer;
+  }
+  #bar button.active { background: #4a68a0; }
+  #status {
+    position: fixed;
+    left: 12px;
+    bottom: 12px;
+    color: #dde;
+  }
 </style>
 <canvas id="map"></canvas>
-<div id="levels"></div>
+<div id="bar"></div>
+<div id="status"></div>
 <script type="module">
   import init, { setLogLevel, MapView } from "./pkg/map_engine.js";
 
+  const MAPS = {
+    routing: {
+      file: "./examples/routing/map.geojson",
+      center: { lat: 0.00008993, lon: 0.00017986, width: 60 },
+      me: { lat: 0.000035973, lon: 0.000062953, ordinal: 0 },
+      rooms: [
+        ["Room D", "room-d"],
+        ["Room F (floor 1)", "room-f"],
+        ["Room E (floor 1)", "room-e"],
+        ["Closet (no door)", "closet"]
+      ],
+    },
+    dust2: {
+      file: "./examples/de_dust2/map.geojson",
+      center: { lat: 0, lon: 0, width: 220 },
+      me: { lat: -0.000687, lon: -0.000058, ordinal: 0 },
+      rooms: [ // This map is super broken tho
+        ["To A Site", "unit-3"],
+        ["To B Site", "unit-4"],
+        ["To A Platform (upper)", "unit-30"]
+      ],
+    },
+    polygons: {
+      file: "./examples/polygons/map.geojson",
+      center: { lat: 0.00016188, lon: 0.0004047, width: 120 },
+      me: { lat: 0.00018886, lon: 0.00002698, ordinal: 0 },
+      rooms: [
+        ["Room L east (round the L)", "room-l-east"],
+        ["Room U right (round the U)", "room-u-right"],
+        ["U hall", "hall-u"],
+        ["Room C east (round the hole)", "room-c-east"]
+      ],
+    },
+  };
+  const sample =
+    MAPS[new URLSearchParams(location.search).get("map")
+    ?? "routing"]
+    ?? MAPS.routing;
+
+  const bar = document.getElementById("bar");
+  const status = document.getElementById("status");
+  const say = (text) => (status.textContent = text);
+
   await init();
-  setLogLevel("trace");
+  setLogLevel("debug");
   const map = await MapView.create(document.getElementById("map"));
 
-  const files = ["level", "unit", "opening", "building"];
-  const texts = await fetch("./examples/de_dust2/map.geojson").then((r) => r.text());
-  map.setImdf([texts]);
-  map.centerOn(0, 0, 220);
+  map.setImdf([await fetch(sample.file).then((r) => r.text())]);
+  map.centerOn(sample.center.lat, sample.center.lon, sample.center.width);
+  map.setLocation("me", sample.me.lat, sample.me.lon, sample.me.ordinal);
 
-  const bar = document.getElementById("levels");
+  function markActiveLevel() {
+    for (const b of bar.querySelectorAll("button.level")) {
+      b.classList.toggle("active", b.dataset.ordinal === String(map.level()));
+    }
+  }
+
   for (const ordinal of map.levels()) {
     const button = document.createElement("button");
     button.textContent = `Level ${ordinal}`;
+    button.className = "level";
+    button.dataset.ordinal = String(ordinal);
     button.onclick = () => {
       map.setLevel(ordinal);
-      for (const b of bar.children) b.classList.toggle("active", b === button);
+      markActiveLevel();
     };
     bar.append(button);
-    if (ordinal === map.level()) button.classList.add("active");
   }
+  markActiveLevel();
+
+  for (const [label, room] of sample.rooms) {
+    const button = document.createElement("button");
+    button.textContent = label;
+    button.onclick = () => {
+      try {
+        say(`${label}: ${map.routeFromLocation("me", room).toFixed(0)} m`);
+      } catch (error) {
+        map.clearRoute();
+        say(`${label}: ${error}`);
+      }
+      markActiveLevel();
+    };
+    bar.append(button);
+  }
+
+  const clear = document.createElement("button");
+  clear.textContent = "Clear route";
+  clear.onclick = () => {
+    map.clearRoute();
+    say("");
+  };
+  bar.append(clear);
 </script>
