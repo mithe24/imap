@@ -95,7 +95,7 @@ impl MapView {
         &self,
         files: Vec<String>,
     ) -> std::result::Result<(), JsValue> {
-        let indoor = imdf::parse(&files)?;
+        let indoor = imdf::parse(&files).map_err(Error::from)?;
         Ok(self.state.borrow_mut().set_indoor(&indoor)?)
     }
 

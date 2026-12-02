@@ -1,3 +1,8 @@
+[workspace]
+members = ["crates/core"]
+default-members = [".", "crates/core"]
+resolver = "3"
+
 [package]
 name = "map-engine"
 version = "1.0.0"
@@ -8,18 +13,17 @@ description = "Pannable, zoomable indoor map renderer (IMDF GeoJSON) built on wg
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+map-engine-core = { path = "crates/core" }
 thiserror = "2.0.21"
 bytemuck = { version = "1.25.2", features = ["derive"] }
 earcutr = "0.5.0"
 log = "0.4.34"
-console_error_panic_hook = "0.1.7"
 
 [dev-dependencies]
 env_logger = "0.11.11"
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
+console_error_panic_hook = "0.1.7"
 js-sys = "0.3"
 wgpu = { version = "30.0.1", features = ["webgl"] }
 wasm-bindgen = "0.2.128"

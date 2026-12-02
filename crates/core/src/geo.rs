@@ -42,6 +42,16 @@ impl Projection {
     }
 }
 
+/// GeoJSON rings repeat their first point at the end; drop that duplicate.
+pub fn open_ring(ring: &[LatLon]) -> &[LatLon] {
+    match (ring.first(), ring.last()) {
+        (Some(first), Some(last)) if ring.len() > 1 && first == last => {
+            &ring[..ring.len() - 1]
+        }
+        _ => ring,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

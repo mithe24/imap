@@ -1,3 +1,6 @@
+mod pipelines;
+mod upload;
+use pipelines::{create_instanced_pipeline, create_pipeline};
 use web_sys::HtmlCanvasElement;
 use wgpu::util::{BufferInitDescriptor, DeviceExt};
 
@@ -182,66 +185,6 @@ impl Renderer {
         })
     }
 
-    pub fn set_mesh(&mut self, mesh: &Mesh) {
-        self.levels = mesh
-            .levels
-            .iter()
-            .map(|level| GpuLevel {
-                ordinal: level.ordinal,
-                fills: self.upload(&level.fills),
-                lines: self.upload(&level.lines),
-            })
-            .collect();
-    }
-
-    pub fn set_overlay(&mut self, overlay: &[LevelOverlay]) {
-        log::debug!("uploading overlay for {} level(s)", overlay.len());
-        self.overlay = overlay
-            .iter()
-            .map(|level| GpuOverlay {
-                ordinal: level.ordinal,
-                segments: self.upload_instances(&level.segments),
-                markers: self.upload_instances(&level.markers),
-            })
-            .collect();
-    }
-
-    fn upload_instances<T: bytemuck::Pod>(
-        &self,
-        instances: &[T],
-    ) -> Option<GpuInstances> {
-        if instances.is_empty() {
-            return None;
-        }
-        Some(GpuInstances {
-            buffer: self.device.create_buffer_init(&BufferInitDescriptor {
-                label: Some("instances"),
-                contents: bytemuck::cast_slice(instances),
-                usage: wgpu::BufferUsages::VERTEX,
-            }),
-            count: instances.len() as u32,
-        })
-    }
-
-    fn upload(&self, batch: &Batch) -> Option<GpuBatch> {
-        if batch.indices.is_empty() {
-            return None;
-        }
-        Some(GpuBatch {
-            vertices: self.device.create_buffer_init(&BufferInitDescriptor {
-                label: Some("vertices"),
-                contents: bytemuck::cast_slice(&batch.vertices),
-                usage: wgpu::BufferUsages::VERTEX,
-            }),
-            indices: self.device.create_buffer_init(&BufferInitDescriptor {
-                label: Some("indices"),
-                contents: bytemuck::cast_slice(&batch.indices),
-                usage: wgpu::BufferUsages::INDEX,
-            }),
-            index_count: batch.indices.len() as u32,
-        })
-    }
-
     pub fn resize(&mut self, width: u32, height: u32) {
         self.config.width = width.max(1);
         self.config.height = height.max(1);
@@ -326,86 +269,4 @@ impl Renderer {
         self.queue.present(frame);
         Ok(())
     }
-}
-
-fn create_pipeline(
-    device: &wgpu::Device,
-    bind_group_layout: &wgpu::BindGroupLayout,
-    format: wgpu::TextureFormat,
-    topology: wgpu::PrimitiveTopology,
-) -> wgpu::RenderPipeline {
-    let shader =
-        device.create_shader_module(wgpu::include_wgsl!("shader.wgsl"));
-    let layout =
-        device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: None,
-            bind_group_layouts: &[Some(bind_group_layout)],
-            immediate_size: 0,
-        });
-
-    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: Some("map"),
-        layout: Some(&layout),
-        vertex: wgpu::VertexState {
-            module: &shader,
-            entry_point: Some("vs_main"),
-            compilation_options: Default::default(),
-            buffers: &[Some(wgpu::VertexBufferLayout {
-                array_stride: std::mem::size_of::<Vertex>() as u64,
-                step_mode: wgpu::VertexStepMode::Vertex,
-                attributes: &VERTEX_ATTRS,
-            })],
-        },
-        fragment: Some(wgpu::FragmentState {
-            module: &shader,
-            entry_point: Some("fs_main"),
-            compilation_options: Default::default(),
-            targets: &[Some(format.into())],
-        }),
-        primitive: wgpu::PrimitiveState { topology, ..Default::default() },
-        depth_stencil: None,
-        multisample: wgpu::MultisampleState::default(),
-        multiview_mask: None,
-        cache: None,
-    })
-}
-
-fn create_instanced_pipeline(
-    device: &wgpu::Device,
-    bind_group_layout: &wgpu::BindGroupLayout,
-    format: wgpu::TextureFormat,
-    vertex_entry: &str,
-    fragment_entry: &str,
-    instance_layout: wgpu::VertexBufferLayout,
-) -> wgpu::RenderPipeline {
-    let shader =
-        device.create_shader_module(wgpu::include_wgsl!("shader.wgsl"));
-    let layout =
-        device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: None,
-            bind_group_layouts: &[Some(bind_group_layout)],
-            immediate_size: 0,
-        });
-
-    device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: Some(vertex_entry),
-        layout: Some(&layout),
-        vertex: wgpu::VertexState {
-            module: &shader,
-            entry_point: Some(vertex_entry),
-            compilation_options: Default::default(),
-            buffers: &[Some(instance_layout)],
-        },
-        fragment: Some(wgpu::FragmentState {
-            module: &shader,
-            entry_point: Some(fragment_entry),
-            compilation_options: Default::default(),
-            targets: &[Some(format.into())],
-        }),
-        primitive: wgpu::PrimitiveState::default(),
-        depth_stencil: None,
-        multisample: wgpu::MultisampleState::default(),
-        multiview_mask: None,
-        cache: None,
-    })
 }

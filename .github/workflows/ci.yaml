@@ -67,7 +67,7 @@ jobs:
       - name: Check tag matches crate version
         run: |
           crate=$(cargo metadata --no-deps --format-version 1 |
-            jq -r '.packages[0].version')
+            jq -r '.packages[] | select(.name == "map-engine") | .version')
 
           if [ "v$crate" != "$GITHUB_REF_NAME" ]; then
             echo "tag $GITHUB_REF_NAME does not match Cargo.toml version $crate" >&2

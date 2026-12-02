@@ -593,13 +593,23 @@ dependencies = [
  "env_logger",
  "js-sys",
  "log",
- "serde",
- "serde_json",
+ "map-engine-core",
  "thiserror",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
  "wgpu",
+]
+
+[[package]]
+name = "map-engine-core"
+version = "1.0.0"
+dependencies = [
+ "env_logger",
+ "log",
+ "serde",
+ "serde_json",
+ "thiserror",
 ]
 
 [[package]]

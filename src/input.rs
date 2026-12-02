@@ -1,3 +1,4 @@
+use crate::gesture::Press;
 use std::{cell::RefCell, collections::BTreeMap, rc::Rc};
 
 use wasm_bindgen::{JsCast, closure::Closure};
@@ -58,25 +59,10 @@ impl RoomHooks {
     }
 }
 
-struct Press {
-    pointer: i32,
-    last: [f32; 2],
-    dragging: bool,
-    room: Option<(i32, String)>,
-}
-
-impl Press {
-    fn pan_to(&mut self, pos: [f32; 2], state: &mut State) {
-        let dx = pos[0] - self.last[0];
-        let dy = pos[1] - self.last[1];
-        if dx.hypot(dy) > 5.0 {
-            self.dragging = true;
-        }
-        if self.dragging && (dx != 0.0 || dy != 0.0) {
-            self.last = pos;
-            state.camera.pan(dx, dy);
-            state.redraw();
-        }
+fn pan_to(press: &mut Press, pos: [f32; 2], state: &mut State) {
+    if let Some([dx, dy]) = press.pan_delta(pos) {
+        state.camera.pan(dx, dy);
+        state.redraw();
     }
 }
 
@@ -123,7 +109,7 @@ pub fn attach(
                 .as_mut()
                 .filter(|p| p.pointer == e.pointer_id())
             {
-                active.pan_to(pointer_pos(&e), &mut state.borrow_mut());
+                pan_to(active, pointer_pos(&e), &mut state.borrow_mut());
             }
         }
     })?;
@@ -137,7 +123,7 @@ pub fn attach(
                 return;
             };
             let pos = pointer_pos(&e);
-            active.pan_to(pos, &mut state.borrow_mut());
+            pan_to(&mut active, pos, &mut state.borrow_mut());
             let Some(room) = active.room else { return };
             if active.dragging
                 || e.button() != 0

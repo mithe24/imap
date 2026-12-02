@@ -2,12 +2,11 @@
 
 mod camera;
 mod error;
-mod geo;
-mod imdf;
+use map_engine_core::{geo, imdf, routing};
+mod gesture;
 mod logging;
 mod mesh;
 mod overlay;
-mod routing;
 
 #[cfg(target_arch = "wasm32")]
 mod input;
