@@ -591,6 +591,7 @@ dependencies = [
  "console_error_panic_hook",
  "earcutr",
  "env_logger",
+ "js-sys",
  "log",
  "serde",
  "serde_json",
