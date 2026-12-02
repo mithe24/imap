@@ -195,15 +195,14 @@ fn polylabel(shapes: &[Shape], precision: f32) -> Point {
 
     let mut best = Cell::new(center_of(shapes), 0.0, shapes);
 
-    if best.distance < 0.0 {
-        if let Some(cell) = queue
+    if best.distance < 0.0
+        && let Some(cell) = queue
             .iter()
             .filter(|cell| cell.distance >= 0.0)
             .max_by(|a, b| a.distance.total_cmp(&b.distance))
         {
             best = *cell;
         }
-    }
 
     while let Some(cell) = queue.pop() {
         if cell.distance > best.distance {
