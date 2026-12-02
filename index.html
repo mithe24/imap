@@ -209,6 +209,7 @@
       const map = await MapView.create(
         document.getElementById("map")
       );
+      map.onRoomClick(({ roomId }) => say(roomId));
       const response = await fetch(sample.file);
       if (!response.ok) {
         throw new Error(
