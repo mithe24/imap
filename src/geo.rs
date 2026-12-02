@@ -12,14 +12,8 @@ pub fn center_of(mut points: impl Iterator<Item = LatLon>) -> Option<LatLon> {
     let first = points.next()?;
     let (lo, hi) = points.fold((first, first), |(lo, hi), p| {
         (
-            LatLon {
-                lat: lo.lat.min(p.lat),
-                lon: lo.lon.min(p.lon),
-            },
-            LatLon {
-                lat: hi.lat.max(p.lat),
-                lon: hi.lon.max(p.lon),
-            },
+            LatLon { lat: lo.lat.min(p.lat), lon: lo.lon.min(p.lon) },
+            LatLon { lat: hi.lat.max(p.lat), lon: hi.lon.max(p.lon) },
         )
     });
     Some(LatLon {
@@ -36,10 +30,7 @@ pub struct Projection {
 
 impl Projection {
     pub fn centered_on(origin: LatLon) -> Self {
-        Self {
-            origin,
-            cos_lat: origin.lat.to_radians().cos(),
-        }
+        Self { origin, cos_lat: origin.lat.to_radians().cos() }
     }
 
     pub fn project(&self, p: LatLon) -> [f32; 2] {

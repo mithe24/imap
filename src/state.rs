@@ -50,8 +50,7 @@ impl State {
     pub fn resize(&mut self) {
         let viewport = sync_canvas_size(&self.canvas);
         log::debug!("resize to {}x{} css px", viewport[0], viewport[1]);
-        self.renderer
-            .resize(self.canvas.width(), self.canvas.height());
+        self.renderer.resize(self.canvas.width(), self.canvas.height());
         self.camera.resize(viewport);
         self.redraw();
     }

@@ -28,10 +28,8 @@ pub fn set_log_level(
     dependencies: Option<String>,
 ) -> std::result::Result<(), JsValue> {
     let app = logging::parse_level(app)?;
-    let dependencies = dependencies
-        .as_deref()
-        .map(logging::parse_level)
-        .transpose()?;
+    let dependencies =
+        dependencies.as_deref().map(logging::parse_level).transpose()?;
     logging::set_levels(app, dependencies);
     Ok(())
 }
@@ -63,10 +61,7 @@ impl MapView {
         let listeners = input::attach(&canvas, &window, &state)?;
         state.borrow().redraw();
 
-        Ok(Self {
-            state,
-            _listeners: listeners,
-        })
+        Ok(Self { state, _listeners: listeners })
     }
 }
 
@@ -115,10 +110,7 @@ impl MapView {
         visible_width_meters: Option<f64>,
     ) -> std::result::Result<(), JsValue> {
         let width = visible_width_meters.map(|w| w as f32);
-        Ok(self
-            .state
-            .borrow_mut()
-            .center_on(LatLon { lat, lon }, width)?)
+        Ok(self.state.borrow_mut().center_on(LatLon { lat, lon }, width)?)
     }
 
     #[wasm_bindgen(js_name = fitBounds)]
@@ -129,14 +121,8 @@ impl MapView {
         north: f64,
         east: f64,
     ) -> std::result::Result<(), JsValue> {
-        let sw = LatLon {
-            lat: south,
-            lon: west,
-        };
-        let ne = LatLon {
-            lat: north,
-            lon: east,
-        };
+        let sw = LatLon { lat: south, lon: west };
+        let ne = LatLon { lat: north, lon: east };
         Ok(self.state.borrow_mut().fit_bounds(sw, ne)?)
     }
 
@@ -188,10 +174,8 @@ impl MapView {
         location_id: &str,
         to: &str,
     ) -> std::result::Result<f64, JsValue> {
-        let length = self
-            .state
-            .borrow_mut()
-            .route_from_location(location_id, to)?;
+        let length =
+            self.state.borrow_mut().route_from_location(location_id, to)?;
         Ok(f64::from(length))
     }
 

@@ -42,10 +42,7 @@ impl Bounds {
     }
 
     pub fn center(&self) -> [f32; 2] {
-        [
-            (self.min[0] + self.max[0]) / 2.0,
-            (self.min[1] + self.max[1]) / 2.0,
-        ]
+        [(self.min[0] + self.max[0]) / 2.0, (self.min[1] + self.max[1]) / 2.0]
     }
 }
 
@@ -108,10 +105,7 @@ impl Mesh {
             levels.iter().map(|l| l.lines.indices.len()).sum::<usize>()
         );
 
-        Ok(Self {
-            levels,
-            bounds: Bounds { min, max },
-        })
+        Ok(Self { levels, bounds: Bounds { min, max } })
     }
 }
 
@@ -162,10 +156,8 @@ impl BatchBuilder {
         projection: &Projection,
         color: Rgba,
     ) {
-        let has_exterior = polygon
-            .rings
-            .first()
-            .is_some_and(|r| open_ring(r).len() >= 3);
+        let has_exterior =
+            polygon.rings.first().is_some_and(|r| open_ring(r).len() >= 3);
         if !has_exterior {
             log::trace!("mesh: skipping polygon without usable exterior ring");
             return;
@@ -176,11 +168,8 @@ impl BatchBuilder {
         let mut hole_starts: Vec<usize> = Vec::new();
         let mut count = 0;
 
-        let rings = polygon
-            .rings
-            .iter()
-            .map(|r| open_ring(r))
-            .filter(|r| r.len() >= 3);
+        let rings =
+            polygon.rings.iter().map(|r| open_ring(r)).filter(|r| r.len() >= 3);
         for (i, ring) in rings.enumerate() {
             if i > 0 {
                 hole_starts.push(count);
@@ -215,12 +204,12 @@ impl BatchBuilder {
         let base = self.vertices.len() as u32;
         let count = points.len() as u32;
 
-        self.vertices.extend(points.iter().map(|&p| Vertex {
-            position: projection.project(p),
-            color,
-        }));
-        self.indices
-            .extend((1..count).flat_map(|i| [base + i - 1, base + i]));
+        self.vertices.extend(
+            points
+                .iter()
+                .map(|&p| Vertex { position: projection.project(p), color }),
+        );
+        self.indices.extend((1..count).flat_map(|i| [base + i - 1, base + i]));
         if closed && count >= 3 {
             self.indices.extend([base + count - 1, base]);
         }
@@ -301,10 +290,8 @@ mod tests {
     }
 
     fn projected_area(points: &[(f64, f64)]) -> f32 {
-        let p: Vec<[f32; 2]> = points
-            .iter()
-            .map(|&(x, y)| origin().project(ll(x, y)))
-            .collect();
+        let p: Vec<[f32; 2]> =
+            points.iter().map(|&(x, y)| origin().project(ll(x, y))).collect();
         let twice: f32 = p
             .iter()
             .zip(p.iter().cycle().skip(1))
@@ -506,12 +493,8 @@ mod tests {
     #[test]
     fn units_are_colored_by_kind_over_a_floor_colored_base() {
         let mesh = Mesh::build(&sample(), &origin()).unwrap();
-        let colors: Vec<_> = mesh.levels[0]
-            .fills
-            .vertices
-            .iter()
-            .map(|v| v.color)
-            .collect();
+        let colors: Vec<_> =
+            mesh.levels[0].fills.vertices.iter().map(|v| v.color).collect();
         assert!(colors.contains(&FLOOR));
         assert!(colors.contains(&unit_color(UnitKind::Stairs)));
     }
@@ -530,10 +513,7 @@ mod tests {
     #[test]
     fn nothing_to_draw_is_an_error() {
         let empty = indoor(vec![level(0, &[], vec![], vec![])], vec![]);
-        assert!(matches!(
-            Mesh::build(&empty, &origin()),
-            Err(Error::EmptyMap)
-        ));
+        assert!(matches!(Mesh::build(&empty, &origin()), Err(Error::EmptyMap)));
         assert!(matches!(
             Mesh::build(&indoor(vec![], vec![]), &origin()),
             Err(Error::EmptyMap)

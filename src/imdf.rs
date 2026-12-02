@@ -174,9 +174,7 @@ fn line(value: &Value) -> Box<[LatLon]> {
 }
 
 fn polygon(value: &Value) -> Polygon {
-    Polygon {
-        rings: items(value, line),
-    }
+    Polygon { rings: items(value, line) }
 }
 
 impl Geometry {
@@ -207,10 +205,7 @@ impl Feature {
     }
 
     fn polygons(&self) -> Box<[Polygon]> {
-        self.geometry
-            .as_ref()
-            .map(Geometry::polygons)
-            .unwrap_or_default()
+        self.geometry.as_ref().map(Geometry::polygons).unwrap_or_default()
     }
 }
 
@@ -322,11 +317,7 @@ pub fn parse<S: AsRef<str>>(files: &[S]) -> Result<Indoor> {
         "parsed {} level(s), {} unit(s), {} opening(s), {} footprint(s)",
         indoor.levels.len(),
         indoor.levels.iter().map(|l| l.units.len()).sum::<usize>(),
-        indoor
-            .levels
-            .iter()
-            .map(|l| l.openings.len())
-            .sum::<usize>(),
+        indoor.levels.iter().map(|l| l.openings.len()).sum::<usize>(),
         indoor.footprints.len(),
     );
     Ok(indoor)
@@ -409,10 +400,7 @@ mod tests {
     fn empty_collection_reports_zero_levels() {
         assert!(matches!(
             parse_one(&[]),
-            Err(Error::NoLevels {
-                levels: 0,
-                features: 0
-            })
+            Err(Error::NoLevels { levels: 0, features: 0 })
         ));
     }
 
@@ -426,10 +414,7 @@ mod tests {
         let all_bad = [no_id.clone(), no_ordinal.clone(), null_props.clone()];
         assert!(matches!(
             parse_one(&all_bad),
-            Err(Error::NoLevels {
-                levels: 3,
-                features: 3
-            })
+            Err(Error::NoLevels { levels: 3, features: 3 })
         ));
 
         let indoor =

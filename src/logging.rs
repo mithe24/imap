@@ -31,9 +31,7 @@ fn filter_at(index: u8) -> LevelFilter {
 }
 
 pub fn parse_level(text: &str) -> Result<LevelFilter> {
-    text.trim()
-        .parse()
-        .map_err(|_| Error::InvalidLogLevel(text.into()))
+    text.trim().parse().map_err(|_| Error::InvalidLogLevel(text.into()))
 }
 
 fn is_gpu_target(target: &str) -> bool {
@@ -76,11 +74,7 @@ impl LevelPolicy {
     }
 
     pub fn allows(&self, target: &str, level: Level) -> bool {
-        let limit = if is_gpu_target(target) {
-            self.gpu()
-        } else {
-            self.app()
-        };
+        let limit = if is_gpu_target(target) { self.gpu() } else { self.app() };
         level <= limit
     }
 }
@@ -160,21 +154,15 @@ mod tests {
 
     #[test]
     fn rejects_unknown_level_names() {
-        assert!(matches!(
-            parse_level("loud"),
-            Err(Error::InvalidLogLevel(_))
-        ));
+        assert!(matches!(parse_level("loud"), Err(Error::InvalidLogLevel(_))));
         assert!(matches!(parse_level(""), Err(Error::InvalidLogLevel(_))));
     }
 
     #[test]
     fn gpu_targets_are_recognised_by_crate_root() {
-        for target in [
-            "wgpu",
-            "wgpu_core::device",
-            "wgpu_hal::gles",
-            "naga::front::wgsl",
-        ] {
+        for target in
+            ["wgpu", "wgpu_core::device", "wgpu_hal::gles", "naga::front::wgsl"]
+        {
             assert!(is_gpu_target(target), "{target}");
         }
         for target in ["osm_map::mesh", "my_wgpu_helper", "naga_like", ""] {

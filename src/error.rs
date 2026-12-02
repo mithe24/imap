@@ -10,11 +10,7 @@ pub enum Error {
         "levels found but no coordinates could be read: {features} feature(s), \
          {with_geometry} with geometry, {polygons} Polygon(s); coordinates must be [lon, lat] arrays"
     )]
-    NoCoordinates {
-        features: usize,
-        with_geometry: usize,
-        polygons: usize,
-    },
+    NoCoordinates { features: usize, with_geometry: usize, polygons: usize },
     #[error("map contains no drawable geometry")]
     EmptyMap,
     #[error(

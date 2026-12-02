@@ -43,11 +43,7 @@ fn listen<E: JsCast>(
             closure.as_ref().unchecked_ref(),
         )
         .map_err(|_| Error::Dom(name))?;
-    Ok(Listener {
-        target: target.clone(),
-        name,
-        closure,
-    })
+    Ok(Listener { target: target.clone(), name, closure })
 }
 
 pub fn attach(
@@ -82,9 +78,8 @@ pub fn attach(
         move |_: PointerEvent| last.set(None)
     })?;
 
-    let cancel = listen(canvas, "pointercancel", move |_: PointerEvent| {
-        last.set(None)
-    })?;
+    let cancel =
+        listen(canvas, "pointercancel", move |_: PointerEvent| last.set(None))?;
 
     let wheel = listen(canvas, "wheel", {
         let state = state.clone();

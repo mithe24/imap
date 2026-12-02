@@ -101,11 +101,7 @@ fn signed_distance(shapes: &[Shape], p: Point) -> f32 {
         .map(|(a, b)| segment_distance(p, a, b))
         .fold(f32::INFINITY, f32::min);
 
-    if contains_any(shapes, p) {
-        distance
-    } else {
-        -distance
-    }
+    if contains_any(shapes, p) { distance } else { -distance }
 }
 
 impl Cell {
@@ -166,10 +162,7 @@ fn polylabel(shapes: &[Shape], precision: f32) -> Point {
     let width = max_x - min_x;
     let height = max_y - min_y;
 
-    assert!(
-        width.is_finite() && height.is_finite(),
-        "invalid polygon bounds"
-    );
+    assert!(width.is_finite() && height.is_finite(), "invalid polygon bounds");
 
     let size = width.min(height);
 
@@ -263,21 +256,14 @@ impl RoutedUnit {
     fn detour(&self, a: Point, b: Point) -> Option<Vec<Point>> {
         let corners = &self.nav.corners;
         let seen_by = |p: Point| -> Vec<bool> {
-            corners
-                .iter()
-                .map(|&c| visible(&self.shape, p, c))
-                .collect()
+            corners.iter().map(|&c| visible(&self.shape, p, c)).collect()
         };
         let (from_a, to_b) = (seen_by(a), seen_by(b));
 
         let count = corners.len();
         let mut cost: Vec<f32> = (0..count)
             .map(|i| {
-                if from_a[i] {
-                    distance(a, corners[i])
-                } else {
-                    f32::INFINITY
-                }
+                if from_a[i] { distance(a, corners[i]) } else { f32::INFINITY }
             })
             .collect();
         let mut previous = vec![usize::MAX; count];
@@ -385,10 +371,7 @@ impl Graph {
                 for &u in &touching {
                     members[u].push(nodes.len());
                 }
-                nodes.push(Node {
-                    position: middle,
-                    ordinal: level.ordinal,
-                });
+                nodes.push(Node { position: middle, ordinal: level.ordinal });
             }
         }
 
@@ -409,11 +392,7 @@ impl Graph {
                     assert!(cost.is_finite() && cost >= 0.0);
                     let back: Via = via.iter().rev().copied().collect();
                     edges[a].push(Edge { to: b, cost, via });
-                    edges[b].push(Edge {
-                        to: a,
-                        cost,
-                        via: back,
-                    });
+                    edges[b].push(Edge { to: a, cost, via: back });
                 }
             }
         }
@@ -567,11 +546,7 @@ impl Graph {
                     u.ordinal == ordinal && contains_any(&u.shape, position)
                 })
                 .min_by(|a, b| a.1.area.total_cmp(&b.1.area))
-                .map(|(unit, _)| Resolved {
-                    unit,
-                    position,
-                    ordinal,
-                })
+                .map(|(unit, _)| Resolved { unit, position, ordinal })
                 .ok_or(Error::NotInsideAnyUnit { ordinal }),
         }
     }
@@ -599,24 +574,16 @@ fn into_route(stops: impl Iterator<Item = (i32, Point)>) -> Route {
     Route {
         legs: legs
             .into_iter()
-            .map(|(ordinal, points)| Leg {
-                ordinal,
-                points: points.into(),
-            })
+            .map(|(ordinal, points)| Leg { ordinal, points: points.into() })
             .collect(),
         length,
     }
 }
 
 fn project(polygon: &Polygon, projection: &Projection) -> Shape {
-    let usable = polygon
-        .rings
-        .first()
-        .is_some_and(|r| open_ring(r).len() >= 3);
+    let usable = polygon.rings.first().is_some_and(|r| open_ring(r).len() >= 3);
     if !usable {
-        return Shape {
-            rings: Box::default(),
-        };
+        return Shape { rings: Box::default() };
     }
     Shape {
         rings: polygon
@@ -643,9 +610,7 @@ fn wide(p: Point) -> [f64; 2] {
 
 fn edges_of(shapes: &[Shape]) -> impl Iterator<Item = (Point, Point)> + '_ {
     shapes.iter().flat_map(|s| s.rings.iter()).flat_map(|ring| {
-        ring.iter()
-            .zip(ring.iter().cycle().skip(1))
-            .map(|(a, b)| (*a, *b))
+        ring.iter().zip(ring.iter().cycle().skip(1)).map(|(a, b)| (*a, *b))
     })
 }
 
@@ -709,13 +674,7 @@ fn ring_contains(ring: &[Point], p: Point) -> bool {
 }
 
 fn contains(shape: &Shape, p: Point) -> bool {
-    shape
-        .rings
-        .iter()
-        .filter(|ring| ring_contains(ring, p))
-        .count()
-        % 2
-        == 1
+    shape.rings.iter().filter(|ring| ring_contains(ring, p)).count() % 2 == 1
 }
 
 fn contains_any(shapes: &[Shape], p: Point) -> bool {
@@ -811,30 +770,23 @@ fn visible(shapes: &[Shape], p: Point, q: Point) -> bool {
 }
 
 fn reflex_corners(shape: &Shape) -> impl Iterator<Item = Point> + '_ {
-    shape
-        .rings
-        .iter()
-        .enumerate()
-        .flat_map(|(ring_index, ring)| {
-            let orientation = cross_sum(ring).signum();
-            let count = ring.len();
-            (0..count).filter_map(move |i| {
-                let (before, here, after) = (
-                    wide(ring[(i + count - 1) % count]),
-                    wide(ring[i]),
-                    wide(ring[(i + 1) % count]),
-                );
-                let turn = ((here[0] - before[0]) * (after[1] - here[1])
-                    - (here[1] - before[1]) * (after[0] - here[0]))
-                    * orientation;
-                let bends = if ring_index == 0 {
-                    turn < -1e-6
-                } else {
-                    turn > 1e-6
-                };
-                bends.then_some(ring[i])
-            })
+    shape.rings.iter().enumerate().flat_map(|(ring_index, ring)| {
+        let orientation = cross_sum(ring).signum();
+        let count = ring.len();
+        (0..count).filter_map(move |i| {
+            let (before, here, after) = (
+                wide(ring[(i + count - 1) % count]),
+                wide(ring[i]),
+                wide(ring[(i + 1) % count]),
+            );
+            let turn = ((here[0] - before[0]) * (after[1] - here[1])
+                - (here[1] - before[1]) * (after[0] - here[0]))
+                * orientation;
+            let bends =
+                if ring_index == 0 { turn < -1e-6 } else { turn > 1e-6 };
+            bends.then_some(ring[i])
         })
+    })
 }
 
 fn build_nav(shapes: &[Shape]) -> Nav {
@@ -868,10 +820,7 @@ mod tests {
     }
 
     fn at(x: f64, y: f64) -> LatLon {
-        LatLon {
-            lat: y * CELL,
-            lon: x * CELL,
-        }
+        LatLon { lat: y * CELL, lon: x * CELL }
     }
 
     fn unit(
@@ -890,9 +839,7 @@ mod tests {
         Unit {
             id: Some(id.into()),
             kind,
-            shape: Box::new([Polygon {
-                rings: Box::new([ring]),
-            }]),
+            shape: Box::new([Polygon { rings: Box::new([ring]) }]),
         }
     }
 
@@ -915,10 +862,8 @@ mod tests {
 
     fn graph(levels: Vec<Level>) -> Graph {
         crate::logging::init_test();
-        let indoor = Indoor {
-            levels: levels.into(),
-            footprints: Box::default(),
-        };
+        let indoor =
+            Indoor { levels: levels.into(), footprints: Box::default() };
         Graph::build(&indoor, &origin())
     }
 
@@ -948,11 +893,7 @@ mod tests {
         assert_eq!(route.legs.len(), 1);
         assert_eq!(route.legs[0].ordinal, 0);
         assert_eq!(route.legs[0].points.len(), 4);
-        assert!(
-            (route.length - meters(2.0)).abs() < 0.01,
-            "{}",
-            route.length
-        );
+        assert!((route.length - meters(2.0)).abs() < 0.01, "{}", route.length);
     }
 
     #[test]
@@ -1104,10 +1045,7 @@ mod tests {
         let inside_a = [meters(0.5), origin().project(at(0.0, 0.5))[1]];
         let route = g
             .route(
-                Endpoint::Point {
-                    ordinal: 0,
-                    position: inside_a,
-                },
+                Endpoint::Point { ordinal: 0, position: inside_a },
                 room("b"),
             )
             .unwrap();
@@ -1117,18 +1055,14 @@ mod tests {
     #[test]
     fn a_point_outside_every_unit_is_rejected() {
         let g = graph(row());
-        let outside = Endpoint::Point {
-            ordinal: 0,
-            position: [meters(10.0), 0.0],
-        };
+        let outside =
+            Endpoint::Point { ordinal: 0, position: [meters(10.0), 0.0] };
         assert!(matches!(
             g.route(outside, room("a")),
             Err(Error::NotInsideAnyUnit { ordinal: 0 })
         ));
-        let wrong_level = Endpoint::Point {
-            ordinal: 5,
-            position: [meters(0.5), 0.0],
-        };
+        let wrong_level =
+            Endpoint::Point { ordinal: 5, position: [meters(0.5), 0.0] };
         assert!(matches!(
             g.route(wrong_level, room("a")),
             Err(Error::NotInsideAnyUnit { ordinal: 5 })
@@ -1146,12 +1080,8 @@ mod tests {
             vec![],
         )]);
         let spot = origin().project(at(1.5, 1.5));
-        let resolved = g
-            .resolve(Endpoint::Point {
-                ordinal: 0,
-                position: spot,
-            })
-            .unwrap();
+        let resolved =
+            g.resolve(Endpoint::Point { ordinal: 0, position: spot }).unwrap();
         assert_eq!(g.units[resolved.unit].id.as_deref(), Some("small"));
     }
 
@@ -1192,9 +1122,7 @@ mod tests {
             [[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0]].into();
         let hole: Ring =
             [[4.0, 4.0], [6.0, 4.0], [6.0, 6.0], [4.0, 6.0]].into();
-        let holed = Shape {
-            rings: Box::new([outer, hole]),
-        };
+        let holed = Shape { rings: Box::new([outer, hole]) };
         assert!(contains(&holed, [1.0, 1.0]));
         assert!(!contains(&holed, [5.0, 5.0]));
         assert!(!contains(&holed, [11.0, 5.0]));
@@ -1238,15 +1166,10 @@ mod tests {
 
     #[test]
     fn the_routing_sample_routes_within_a_floor() {
-        let route = routing_sample()
-            .route(room("room-a"), room("room-d"))
-            .unwrap();
+        let route =
+            routing_sample().route(room("room-a"), room("room-d")).unwrap();
         assert_eq!(route.legs.len(), 1);
-        assert!(
-            (route.length - (8.0 + 14.56)).abs() < 0.1,
-            "{}",
-            route.length
-        );
+        assert!((route.length - (8.0 + 14.56)).abs() < 0.1, "{}", route.length);
         assert_eq!(route.legs[0].points.len(), 4);
     }
 
@@ -1346,9 +1269,7 @@ mod tests {
             [[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0]].into();
         let hole: Ring =
             [[3.0, 3.0], [7.0, 3.0], [7.0, 7.0], [3.0, 7.0]].into();
-        let plaza = [Shape {
-            rings: Box::new([outer, hole]),
-        }];
+        let plaza = [Shape { rings: Box::new([outer, hole]) }];
         assert!(!visible(&plaza, [1.0, 5.0], [9.0, 5.0]));
         assert!(visible(&plaza, [1.0, 1.0], [9.0, 1.0]));
         assert!(visible(&plaza, [3.0, 7.0], [7.0, 7.0]));
@@ -1411,12 +1332,10 @@ mod tests {
         let hole: Ring =
             [[3.0, 3.0], [7.0, 3.0], [7.0, 7.0], [3.0, 7.0]].into();
         assert_eq!(
-            [Shape {
-                rings: Box::new([outer, hole])
-            }]
-            .iter()
-            .flat_map(reflex_corners)
-            .count(),
+            [Shape { rings: Box::new([outer, hole]) }]
+                .iter()
+                .flat_map(reflex_corners)
+                .count(),
             4
         );
         let u = [
@@ -1491,10 +1410,7 @@ mod tests {
         assert_eq!(via.len(), 1);
         assert!(close(via[0], corner(2.0, 2.0)), "{:?}", via[0]);
         // (1, 5) -> (2, 2) -> (5, 1): two legs of sqrt(1 + 9) cells each.
-        assert!(
-            (cost - meters(2.0 * 10.0_f64.sqrt())).abs() < 0.02,
-            "{cost}"
-        );
+        assert!((cost - meters(2.0 * 10.0_f64.sqrt())).abs() < 0.02, "{cost}");
     }
 
     #[test]
@@ -1622,12 +1538,9 @@ mod tests {
         // The walk from the door to that spot stays in the hall:
         // no stop is in the notch.
         assert!(
-            route.legs[0]
-                .points
-                .iter()
-                .all(|p| !(p[0] > corner(2.2, 0.0)[0]
-                    && p[0] < corner(3.8, 0.0)[0]
-                    && p[1] > corner(0.0, 2.2)[1]))
+            route.legs[0].points.iter().all(|p| !(p[0] > corner(2.2, 0.0)[0]
+                && p[0] < corner(3.8, 0.0)[0]
+                && p[1] > corner(0.0, 2.2)[1]))
         );
     }
 
@@ -1641,10 +1554,7 @@ mod tests {
             ],
             vec![door(6.0, 0.5, 6.0, 1.5)],
         )]);
-        let from = Endpoint::Point {
-            ordinal: 0,
-            position: corner(1.0, 5.0),
-        };
+        let from = Endpoint::Point { ordinal: 0, position: corner(1.0, 5.0) };
         let route = g.route(from, room("east")).unwrap();
         assert!(close(route.legs[0].points[1], corner(2.0, 2.0)));
     }

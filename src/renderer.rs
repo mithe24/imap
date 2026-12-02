@@ -6,12 +6,8 @@ use crate::error::{Error, Result};
 use crate::mesh::{Batch, Mesh, Vertex};
 use crate::overlay::{LevelOverlay, Marker, Segment};
 
-const CLEAR_COLOR: wgpu::Color = wgpu::Color {
-    r: 0.06,
-    g: 0.07,
-    b: 0.09,
-    a: 1.0,
-};
+const CLEAR_COLOR: wgpu::Color =
+    wgpu::Color { r: 0.06, g: 0.07, b: 0.09, a: 1.0 };
 const VERTEX_ATTRS: [wgpu::VertexAttribute; 2] =
     wgpu::vertex_attr_array![0 => Float32x2, 1 => Unorm8x4];
 
@@ -264,9 +260,8 @@ impl Renderer {
             Frame::Timeout | Frame::Occluded => return Ok(()),
             Frame::Validation => return Err(Error::SurfaceValidation),
         };
-        let view = frame
-            .texture
-            .create_view(&wgpu::TextureViewDescriptor::default());
+        let view =
+            frame.texture.create_view(&wgpu::TextureViewDescriptor::default());
 
         self.queue.write_buffer(
             &self.view_buffer,
@@ -367,10 +362,7 @@ fn create_pipeline(
             compilation_options: Default::default(),
             targets: &[Some(format.into())],
         }),
-        primitive: wgpu::PrimitiveState {
-            topology,
-            ..Default::default()
-        },
+        primitive: wgpu::PrimitiveState { topology, ..Default::default() },
         depth_stencil: None,
         multisample: wgpu::MultisampleState::default(),
         multiview_mask: None,

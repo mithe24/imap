@@ -65,15 +65,11 @@ pub fn build(
             );
             continue;
         }
-        per_level
-            .entry(location.ordinal)
-            .or_default()
-            .0
-            .push(Marker {
-                position: projection.project(location.position),
-                color: LOCATION_COLOR,
-                radius: LOCATION_RADIUS_PX,
-            });
+        per_level.entry(location.ordinal).or_default().0.push(Marker {
+            position: projection.project(location.position),
+            color: LOCATION_COLOR,
+            radius: LOCATION_RADIUS_PX,
+        });
     }
 
     if let Some(route) = route {
@@ -142,17 +138,11 @@ mod tests {
     }
 
     fn leg(ordinal: i32, points: &[[f32; 2]]) -> Leg {
-        Leg {
-            ordinal,
-            points: points.into(),
-        }
+        Leg { ordinal, points: points.into() }
     }
 
     fn route(legs: Vec<Leg>) -> Route {
-        Route {
-            legs: legs.into(),
-            length: 0.0,
-        }
+        Route { legs: legs.into(), length: 0.0 }
     }
 
     #[test]
@@ -176,10 +166,8 @@ mod tests {
         ];
         let overlay = build(&locations, None, &projection(), &[0, 1]);
 
-        let counts: Vec<_> = overlay
-            .iter()
-            .map(|l| (l.ordinal, l.markers.len()))
-            .collect();
+        let counts: Vec<_> =
+            overlay.iter().map(|l| (l.ordinal, l.markers.len())).collect();
         assert_eq!(counts, [(0, 2), (1, 1)]);
         assert!(overlay.iter().all(|l| l.segments.is_empty()));
     }

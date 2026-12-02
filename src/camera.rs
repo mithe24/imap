@@ -26,11 +26,7 @@ pub struct Camera {
 
 impl Camera {
     pub fn new(viewport: [f32; 2]) -> Self {
-        Self {
-            center: [0.0, 0.0],
-            zoom: 1.0,
-            viewport,
-        }
+        Self { center: [0.0, 0.0], zoom: 1.0, viewport }
     }
 
     pub fn fit(&mut self, bounds: Bounds) {
