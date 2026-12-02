@@ -55,6 +55,12 @@ impl State {
         self.redraw();
     }
 
+    pub fn room_at(&self, pixel: [f32; 2]) -> Option<(i32, String)> {
+        let point = self.camera.screen_to_world(pixel);
+        let id = self.graph.as_ref()?.room_at(self.level, point)?;
+        Some((self.level, id.to_owned()))
+    }
+
     pub fn levels(&self) -> &[i32] {
         &self.levels
     }
