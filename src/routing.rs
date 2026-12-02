@@ -1,4 +1,5 @@
-use std::{cmp::Reverse, collections::BinaryHeap};
+use std::cmp::Ordering;
+use std::{cmp::Reverse, collections::BinaryHeap, rc::Rc};
 
 use crate::error::{Error, Result};
 use crate::geo::Projection;
@@ -9,6 +10,7 @@ pub type Point = [f32; 2];
 
 const DOOR_TOLERANCE_M: f32 = 0.5;
 
+// Must be finite and nonnegative
 fn level_change_cost(kind: UnitKind) -> Option<f32> {
     match kind {
         UnitKind::Stairs => Some(12.0),
@@ -37,9 +39,18 @@ pub enum Endpoint<'a> {
 }
 
 type Ring = Box<[Point]>;
+type Via = Rc<[Point]>;
 
 struct Shape {
     rings: Box<[Ring]>,
+}
+
+type Link = (usize, f32);
+type Links = Box<[Box<[Link]>]>;
+
+struct Nav {
+    corners: Box<[Point]>,
+    links: Links,
 }
 
 struct RoutedUnit {
@@ -50,24 +61,256 @@ struct RoutedUnit {
     shape: Box<[Shape]>,
     area: f32,
     center: Point,
+    nav: Nav,
 }
 
-struct NodeData {
+struct Node {
     position: Point,
     ordinal: i32,
-    edges: Box<[(usize, f32)]>,
+}
+
+struct Edge {
+    to: usize,
+    cost: f32,
+    via: Via,
 }
 
 pub struct Graph {
     units: Box<[RoutedUnit]>,
-    nodes: Box<[NodeData]>,
-    unit_members: Box<[Box<[usize]>]>,
+    nodes: Box<[Node]>,
+    members: Box<[Box<[usize]>]>,
+    edges: Box<[Box<[Edge]>]>,
 }
 
 struct Resolved {
     unit: usize,
     position: Point,
     ordinal: i32,
+}
+
+#[derive(Clone, Copy)]
+struct Cell {
+    center: Point,
+    half_size: f32,
+    distance: f32,
+    max: f32,
+}
+
+fn signed_distance(shapes: &[Shape], p: Point) -> f32 {
+    let distance = edges_of(shapes)
+        .map(|(a, b)| segment_distance(p, a, b))
+        .fold(f32::INFINITY, f32::min);
+
+    if contains_any(shapes, p) {
+        distance
+    } else {
+        -distance
+    }
+}
+
+impl Cell {
+    fn new(center: Point, half_size: f32, shapes: &[Shape]) -> Self {
+        let distance = signed_distance(shapes, center);
+        Self {
+            center,
+            half_size,
+            distance,
+            max: distance + half_size * std::f32::consts::SQRT_2,
+        }
+    }
+}
+
+impl PartialEq for Cell {
+    fn eq(&self, other: &Self) -> bool {
+        self.max == other.max
+    }
+}
+
+impl Eq for Cell {}
+
+impl PartialOrd for Cell {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for Cell {
+    fn cmp(&self, other: &Self) -> Ordering {
+        self.max.total_cmp(&other.max)
+    }
+}
+fn cost_bits(cost: f32) -> u32 {
+    assert!(
+        cost.is_finite() && cost >= 0.0,
+        "routing cost must be finite and nonnegative, got {cost}"
+    );
+    cost.to_bits()
+}
+
+fn polylabel(shapes: &[Shape], precision: f32) -> Point {
+    assert!(!shapes.is_empty());
+    assert!(precision.is_finite() && precision > 0.0);
+
+    let (mut min_x, mut min_y) = (f32::INFINITY, f32::INFINITY);
+    let (mut max_x, mut max_y) = (f32::NEG_INFINITY, f32::NEG_INFINITY);
+
+    for (a, b) in edges_of(shapes) {
+        for p in [a, b] {
+            min_x = min_x.min(p[0]);
+            min_y = min_y.min(p[1]);
+            max_x = max_x.max(p[0]);
+            max_y = max_y.max(p[1]);
+        }
+    }
+
+    let width = max_x - min_x;
+    let height = max_y - min_y;
+
+    assert!(
+        width.is_finite() && height.is_finite(),
+        "invalid polygon bounds"
+    );
+
+    let size = width.min(height);
+
+    if size <= 0.0 {
+        return shapes
+            .iter()
+            .find_map(|s| s.rings.first())
+            .map_or([min_x, min_y], |ring| ring[0]);
+    }
+
+    let half = size / 2.0;
+    let mut queue = BinaryHeap::new();
+
+    let mut x = min_x;
+    while x < max_x {
+        let mut y = min_y;
+        while y < max_y {
+            queue.push(Cell::new([x + half, y + half], half, shapes));
+            y += size;
+        }
+        x += size;
+    }
+
+    let mut best = Cell::new(center_of(shapes), 0.0, shapes);
+
+    if best.distance < 0.0 {
+        if let Some(cell) = queue
+            .iter()
+            .filter(|cell| cell.distance >= 0.0)
+            .max_by(|a, b| a.distance.total_cmp(&b.distance))
+        {
+            best = *cell;
+        }
+    }
+
+    while let Some(cell) = queue.pop() {
+        if cell.distance > best.distance {
+            best = cell;
+        }
+        if cell.max - best.distance <= precision {
+            continue;
+        }
+
+        let half = cell.half_size / 2.0;
+        for dx in [-half, half] {
+            for dy in [-half, half] {
+                queue.push(Cell::new(
+                    [cell.center[0] + dx, cell.center[1] + dy],
+                    half,
+                    shapes,
+                ));
+            }
+        }
+    }
+
+    best.center
+}
+
+impl RoutedUnit {
+    fn snap(&self, p: Point) -> Point {
+        if walkable(&self.shape, p) {
+            p
+        } else {
+            closest_boundary_point(&self.shape, p)
+        }
+    }
+
+    fn walk(&self, from: Point, to: Point) -> Option<(f32, Via)> {
+        let (a, b) = (self.snap(from), self.snap(to));
+
+        let corners = if visible(&self.shape, a, b) {
+            Vec::new()
+        } else {
+            self.detour(a, b)?
+        };
+
+        let stops = std::iter::once(a)
+            .chain(corners.iter().copied())
+            .chain(std::iter::once(b));
+
+        let length = distance(from, a)
+            + stops
+                .clone()
+                .zip(stops.skip(1))
+                .map(|(p, q)| distance(p, q))
+                .sum::<f32>()
+            + distance(b, to);
+
+        Some((length, corners.into()))
+    }
+
+    fn detour(&self, a: Point, b: Point) -> Option<Vec<Point>> {
+        let corners = &self.nav.corners;
+        let seen_by = |p: Point| -> Vec<bool> {
+            corners
+                .iter()
+                .map(|&c| visible(&self.shape, p, c))
+                .collect()
+        };
+        let (from_a, to_b) = (seen_by(a), seen_by(b));
+
+        let count = corners.len();
+        let mut cost: Vec<f32> = (0..count)
+            .map(|i| {
+                if from_a[i] {
+                    distance(a, corners[i])
+                } else {
+                    f32::INFINITY
+                }
+            })
+            .collect();
+        let mut previous = vec![usize::MAX; count];
+        let mut settled = vec![false; count];
+
+        while let Some(i) = (0..count)
+            .filter(|&i| !settled[i] && cost[i].is_finite())
+            .min_by(|&x, &y| cost[x].total_cmp(&cost[y]))
+        {
+            settled[i] = true;
+            for &(j, step) in self.nav.links[i].iter() {
+                if cost[i] + step < cost[j] {
+                    cost[j] = cost[i] + step;
+                    previous[j] = i;
+                }
+            }
+        }
+
+        let total = |i: usize| cost[i] + distance(corners[i], b);
+        let last = (0..count)
+            .filter(|&i| to_b[i] && cost[i].is_finite())
+            .min_by(|&x, &y| total(x).total_cmp(&total(y)))?;
+
+        let mut path = vec![corners[last]];
+        let mut at = last;
+        while previous[at] != usize::MAX {
+            at = previous[at];
+            path.push(corners[at]);
+        }
+        path.reverse();
+        Some(path)
+    }
 }
 
 impl Graph {
@@ -90,35 +333,23 @@ impl Graph {
                     level: level_index,
                     ordinal: level.ordinal,
                     area: shape.iter().map(shape_area).sum(),
-                    center: center_of(&shape),
+                    center: interior_point(&shape),
+                    nav: build_nav(&shape),
                     shape,
                 });
             }
         }
 
-        for (index, unit) in units.iter().enumerate() {
-            let duplicate = unit.id.as_deref().is_some_and(|id| {
-                units[..index].iter().any(|u| u.id.as_deref() == Some(id))
-            });
-            if duplicate {
-                log::warn!(
-                    "unit id `{}` is used more than once; routes to it use the first match",
-                    unit.id.as_deref().unwrap_or_default()
-                );
-            }
-        }
-
-        let mut nodes: Vec<NodeData> = Vec::new();
-        let mut unit_members: Vec<Vec<usize>> = vec![Vec::new(); units.len()];
+        let mut nodes: Vec<Node> = Vec::new();
+        let mut members: Vec<Vec<usize>> = vec![Vec::new(); units.len()];
 
         let mut vertical: Vec<usize> = Vec::new();
         for (index, unit) in units.iter().enumerate() {
             if level_change_cost(unit.kind).is_some() {
-                unit_members[index].push(nodes.len());
-                nodes.push(NodeData {
+                members[index].push(nodes.len());
+                nodes.push(Node {
                     position: unit.center,
                     ordinal: unit.ordinal,
-                    edges: Box::default(),
                 });
                 vertical.push(index);
             }
@@ -152,51 +383,65 @@ impl Graph {
                     );
                     continue;
                 }
-
-                for &unit in &touching {
-                    unit_members[unit].push(nodes.len());
+                for &u in &touching {
+                    members[u].push(nodes.len());
                 }
-
-                nodes.push(NodeData {
+                nodes.push(Node {
                     position: middle,
                     ordinal: level.ordinal,
-                    edges: Box::default(),
                 });
             }
         }
 
-        let mut edges: Vec<Vec<(usize, f32)>> = vec![Vec::new(); nodes.len()];
-        for members in &unit_members {
-            for (i, &a) in members.iter().enumerate() {
-                for &b in &members[i + 1..] {
-                    let cost = distance(nodes[a].position, nodes[b].position);
-                    edges[a].push((b, cost));
-                    edges[b].push((a, cost));
+        let mut edges: Vec<Vec<Edge>> =
+            (0..nodes.len()).map(|_| Vec::new()).collect();
+        for (unit, unit_members) in members.iter().enumerate() {
+            for (i, &a) in unit_members.iter().enumerate() {
+                for &b in &unit_members[i + 1..] {
+                    let Some((cost, via)) =
+                        units[unit].walk(nodes[a].position, nodes[b].position)
+                    else {
+                        log::debug!(
+                            "route: no walk inside unit {:?} between two nodes",
+                            units[unit].id
+                        );
+                        continue;
+                    };
+                    assert!(cost.is_finite() && cost >= 0.0);
+                    let back: Via = via.iter().rev().copied().collect();
+                    edges[a].push(Edge { to: b, cost, via });
+                    edges[b].push(Edge {
+                        to: a,
+                        cost,
+                        via: back,
+                    });
                 }
             }
         }
 
-        let node_of = |unit: usize| unit_members[unit][0];
+        let no_corners: Via = Rc::from(Vec::<Point>::new());
+        let node_of = |unit: usize| members[unit][0];
         for (i, &a) in vertical.iter().enumerate() {
             for &b in &vertical[i + 1..] {
                 let (ua, ub) = (&units[a], &units[b]);
                 let neighbours = ua.level.abs_diff(ub.level) == 1;
-                let overlap = contains_any(&ua.shape, ub.center)
-                    || contains_any(&ub.shape, ua.center);
-                if ua.kind == ub.kind && neighbours && overlap {
+                if ua.kind == ub.kind && neighbours && overlap(ua, ub) {
                     let cost = level_change_cost(ua.kind).unwrap_or_default();
-
-                    let (a, b) = (node_of(a), node_of(b));
-
-                    edges[a].push((b, cost));
-                    edges[b].push((a, cost));
+                    let (na, nb) = (node_of(a), node_of(b));
+                    edges[na].push(Edge {
+                        to: nb,
+                        cost,
+                        via: no_corners.clone(),
+                    });
+                    edges[nb].push(Edge {
+                        to: na,
+                        cost,
+                        via: no_corners.clone(),
+                    });
                 }
             }
         }
 
-        for (node, edges) in nodes.iter_mut().zip(edges) {
-            node.edges = edges.into_boxed_slice();
-        }
         log::debug!(
             "route graph: {} unit(s), {} node(s), {} level link(s)",
             units.len(),
@@ -207,10 +452,8 @@ impl Graph {
         Self {
             units: units.into(),
             nodes: nodes.into(),
-            unit_members: unit_members
-                .into_iter()
-                .map(Vec::into_boxed_slice)
-                .collect(),
+            members: members.into_iter().map(Vec::into_boxed_slice).collect(),
+            edges: edges.into_iter().map(Vec::into_boxed_slice).collect(),
         }
     }
 
@@ -221,14 +464,15 @@ impl Graph {
         let node_count = self.nodes.len();
         let (start_id, end_id) = (node_count, node_count + 1);
 
-        let mut end_link: Vec<Option<f32>> = vec![None; node_count];
-        for &node in self.unit_members[end.unit].iter() {
-            end_link[node] =
-                Some(distance(self.nodes[node].position, end.position));
+        let mut end_link: Vec<Option<(f32, Via)>> = vec![None; node_count];
+        for &node in self.members[end.unit].iter() {
+            end_link[node] = self.units[end.unit]
+                .walk(self.nodes[node].position, end.position);
         }
 
         let mut cost = vec![f32::INFINITY; node_count + 2];
-        let mut previous = vec![usize::MAX; node_count + 2];
+        let mut previous: Vec<Option<(usize, Via)>> =
+            vec![None; node_count + 2];
         let mut queue = BinaryHeap::new();
         cost[start_id] = 0.0;
         queue.push(Reverse((0.0_f32.to_bits(), start_id)));
@@ -242,31 +486,36 @@ impl Graph {
                 break;
             }
 
-            let mut relax = |to: usize, step: f32| {
+            let mut relax = |to: usize, step: f32, via: &Via| {
                 let total = here + step;
                 if total < cost[to] {
                     cost[to] = total;
-                    previous[to] = node;
+                    previous[to] = Some((node, via.clone()));
                     queue.push(Reverse((total.to_bits(), to)));
                 }
             };
 
             if node == start_id {
-                for &member in self.unit_members[start.unit].iter() {
-                    relax(
-                        member,
-                        distance(start.position, self.nodes[member].position),
-                    );
+                let unit = &self.units[start.unit];
+                for &member in self.members[start.unit].iter() {
+                    if let Some((step, via)) =
+                        unit.walk(start.position, self.nodes[member].position)
+                    {
+                        relax(member, step, &via);
+                    }
                 }
-                if start.unit == end.unit {
-                    relax(end_id, distance(start.position, end.position));
+                if start.unit == end.unit
+                    && let Some((step, via)) =
+                        unit.walk(start.position, end.position)
+                {
+                    relax(end_id, step, &via);
                 }
             } else {
-                for &(next, step) in self.nodes[node].edges.iter() {
-                    relax(next, step);
+                for edge in self.edges[node].iter() {
+                    relax(edge.to, edge.cost, &edge.via);
                 }
-                if let Some(step) = end_link[node] {
-                    relax(end_id, step);
+                if let Some((step, via)) = &end_link[node] {
+                    relax(end_id, *step, via);
                 }
             }
         }
@@ -276,21 +525,27 @@ impl Graph {
         }
 
         let mut chain = vec![end_id];
-        while *chain.last().unwrap_or(&start_id) != start_id {
-            chain.push(previous[chain[chain.len() - 1]]);
+        while let Some((before, _)) = &previous[chain[chain.len() - 1]] {
+            chain.push(*before);
         }
         chain.reverse();
 
-        let stops = chain.into_iter().map(|id| {
-            if id == start_id {
-                (start.ordinal, start.position)
-            } else if id == end_id {
+        let mut stops: Vec<(i32, Point)> =
+            vec![(start.ordinal, start.position)];
+        let mut ordinal = start.ordinal;
+        for &id in &chain[1..] {
+            if let Some((_, via)) = &previous[id] {
+                stops.extend(via.iter().map(|&corner| (ordinal, corner)));
+            }
+            let (next_ordinal, position) = if id == end_id {
                 (end.ordinal, end.position)
             } else {
                 (self.nodes[id].ordinal, self.nodes[id].position)
-            }
-        });
-        Ok(into_route(stops))
+            };
+            stops.push((next_ordinal, position));
+            ordinal = next_ordinal;
+        }
+        Ok(into_route(stops.into_iter()))
     }
 
     fn resolve(&self, endpoint: Endpoint) -> Result<Resolved> {
@@ -383,6 +638,18 @@ fn distance(a: Point, b: Point) -> f32 {
     (a[0] - b[0]).hypot(a[1] - b[1])
 }
 
+fn wide(p: Point) -> [f64; 2] {
+    [f64::from(p[0]), f64::from(p[1])]
+}
+
+fn edges_of(shapes: &[Shape]) -> impl Iterator<Item = (Point, Point)> + '_ {
+    shapes.iter().flat_map(|s| s.rings.iter()).flat_map(|ring| {
+        ring.iter()
+            .zip(ring.iter().cycle().skip(1))
+            .map(|(a, b)| (*a, *b))
+    })
+}
+
 fn cross_sum(ring: &[Point]) -> f64 {
     ring.iter()
         .zip(ring.iter().cycle().skip(1))
@@ -405,6 +672,10 @@ fn center_of(shapes: &[Shape]) -> Point {
         .max_by(|a, b| shape_area(a).total_cmp(&shape_area(b)))
         .and_then(|s| s.rings.first());
     largest.map_or([0.0, 0.0], |ring| ring_centroid(ring))
+}
+
+fn interior_point(shapes: &[Shape]) -> Point {
+    polylabel(shapes, 0.01)
 }
 
 fn ring_centroid(ring: &[Point]) -> Point {
@@ -453,18 +724,21 @@ fn contains_any(shapes: &[Shape], p: Point) -> bool {
 }
 
 fn segment_distance(p: Point, a: Point, b: Point) -> f32 {
-    let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+    distance(p, closest_on_segment(p, a, b))
+}
 
+fn closest_on_segment(p: Point, a: Point, b: Point) -> Point {
+    let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
     let length_sq = dx * dx + dy * dy;
 
     if length_sq == 0.0 {
-        return distance(p, a);
+        return a;
     }
 
     let t =
         (((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / length_sq).clamp(0.0, 1.0);
 
-    distance(p, [a[0] + t * dx, a[1] + t * dy])
+    [a[0] + t * dx, a[1] + t * dy]
 }
 
 fn boundary_distance(shape: &Shape, p: Point) -> f32 {
@@ -474,6 +748,112 @@ fn boundary_distance(shape: &Shape, p: Point) -> f32 {
         .flat_map(|ring| ring.iter().zip(ring.iter().cycle().skip(1)))
         .map(|(a, b)| segment_distance(p, *a, *b))
         .fold(f32::INFINITY, f32::min)
+}
+
+fn closest_boundary_point(shapes: &[Shape], p: Point) -> Point {
+    edges_of(shapes)
+        .map(|(a, b)| closest_on_segment(p, a, b))
+        .min_by(|x, y| distance(p, *x).total_cmp(&distance(p, *y)))
+        .unwrap_or(p)
+}
+
+fn walkable(shapes: &[Shape], p: Point) -> bool {
+    contains_any(shapes, p)
+        || shapes
+            .iter()
+            .any(|s| f64::from(boundary_distance(s, p)) <= f64::EPSILON)
+}
+
+fn side(from: Point, to: Point, x: Point) -> f64 {
+    let (f, t, x) = (wide(from), wide(to), wide(x));
+    let length = (t[0] - f[0]).hypot(t[1] - f[1]);
+    ((t[0] - f[0]) * (x[1] - f[1]) - (t[1] - f[1]) * (x[0] - f[0]))
+        / length.max(f64::MIN_POSITIVE)
+}
+
+fn crosses(p: Point, q: Point, a: Point, b: Point) -> bool {
+    let apart = |x: f64, y: f64| {
+        (x > f64::EPSILON && y < -f64::EPSILON)
+            || (x < -f64::EPSILON && y > f64::EPSILON)
+    };
+    apart(side(p, q, a), side(p, q, b)) && apart(side(a, b, p), side(a, b, q))
+}
+
+fn along(p: Point, q: Point, v: Point) -> Option<f32> {
+    let (dx, dy) = (q[0] - p[0], q[1] - p[1]);
+    let t = ((v[0] - p[0]) * dx + (v[1] - p[1]) * dy) / (dx * dx + dy * dy);
+    let on_line = f64::from(segment_distance(v, p, q)) <= f64::EPSILON;
+    (on_line && t > 0.0 && t < 1.0).then_some(t)
+}
+
+fn visible(shapes: &[Shape], p: Point, q: Point) -> bool {
+    if f64::from(distance(p, q)) <= f64::EPSILON {
+        return true;
+    }
+    let mut cuts = vec![0.0_f32, 1.0];
+    for (a, b) in edges_of(shapes) {
+        if crosses(p, q, a, b) {
+            return false;
+        }
+        cuts.extend([a, b].into_iter().filter_map(|v| along(p, q, v)));
+    }
+    cuts.sort_by(f32::total_cmp);
+
+    let length = f64::from(distance(p, q));
+    cuts.windows(2)
+        .filter(|w| f64::from(w[1] - w[0]) * length > f64::EPSILON)
+        .all(|w| {
+            let t = (w[0] + w[1]) / 2.0;
+            walkable(
+                shapes,
+                [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t],
+            )
+        })
+}
+
+fn reflex_corners(shape: &Shape) -> impl Iterator<Item = Point> + '_ {
+    shape
+        .rings
+        .iter()
+        .enumerate()
+        .flat_map(|(ring_index, ring)| {
+            let orientation = cross_sum(ring).signum();
+            let count = ring.len();
+            (0..count).filter_map(move |i| {
+                let (before, here, after) = (
+                    wide(ring[(i + count - 1) % count]),
+                    wide(ring[i]),
+                    wide(ring[(i + 1) % count]),
+                );
+                let turn = ((here[0] - before[0]) * (after[1] - here[1])
+                    - (here[1] - before[1]) * (after[0] - here[0]))
+                    * orientation;
+                let bends = if ring_index == 0 {
+                    turn < -1e-6
+                } else {
+                    turn > 1e-6
+                };
+                bends.then_some(ring[i])
+            })
+        })
+}
+
+fn build_nav(shapes: &[Shape]) -> Nav {
+    let corners: Box<[Point]> =
+        shapes.iter().flat_map(reflex_corners).collect();
+    let links = (0..corners.len())
+        .map(|i| {
+            (0..corners.len())
+                .filter(|&j| j != i && visible(shapes, corners[i], corners[j]))
+                .map(|j| (j, distance(corners[i], corners[j])))
+                .collect::<Box<[_]>>()
+        })
+        .collect();
+    Nav { corners, links }
+}
+
+fn overlap(a: &RoutedUnit, b: &RoutedUnit) -> bool {
+    contains_any(&a.shape, b.center) || contains_any(&b.shape, a.center)
 }
 
 #[cfg(test)]
@@ -843,5 +1223,482 @@ mod tests {
         assert_eq!(boundary_distance(&square, [13.0, 14.0]), 5.0); // past the corner
         let to_point = segment_distance([1.0, 1.0], [2.0, 2.0], [2.0, 2.0]);
         assert!((to_point - 2.0_f32.sqrt()).abs() < 1e-6);
+    }
+
+    fn graph_from(files: &[&str]) -> (Indoor, Graph) {
+        crate::logging::init_test();
+        let indoor = crate::imdf::parse(files).unwrap();
+        let center = crate::geo::center_of(indoor.points()).unwrap();
+        let graph = Graph::build(&indoor, &Projection::centered_on(center));
+        (indoor, graph)
+    }
+
+    fn routing_sample() -> Graph {
+        graph_from(&[include_str!("../examples/routing/map.geojson")]).1
+    }
+
+    #[test]
+    fn the_routing_sample_routes_within_a_floor() {
+        let route = routing_sample()
+            .route(room("room-a"), room("room-d"))
+            .unwrap();
+        assert_eq!(route.legs.len(), 1);
+        assert!(
+            (route.length - (8.0 + 14.56)).abs() < 0.1,
+            "{}",
+            route.length
+        );
+        assert_eq!(route.legs[0].points.len(), 4);
+    }
+
+    #[test]
+    fn the_routing_sample_prefers_the_lift_to_the_stairs() {
+        let g = routing_sample();
+        let route = g.route(room("room-a"), room("room-f")).unwrap();
+        let ordinals: Vec<_> = route.legs.iter().map(|l| l.ordinal).collect();
+        assert_eq!(ordinals, [0, 1]);
+        assert!((route.length - 58.56).abs() < 0.1, "{}", route.length);
+        let board = route.legs[0].points.last().unwrap();
+        assert!(
+            (board[1] + 6.0).abs() < 0.1,
+            "should board the lift: {board:?}"
+        );
+    }
+
+    #[test]
+    fn the_routing_sample_has_one_room_nobody_can_reach() {
+        let g = routing_sample();
+        assert!(matches!(
+            g.route(room("room-a"), room("closet")),
+            Err(Error::NoRoute)
+        ));
+        assert!(g.route(room("room-a"), room("room-e")).is_ok());
+        assert!(g.route(room("room-e"), room("room-a")).is_ok());
+    }
+
+    fn poly_unit(id: &str, kind: UnitKind, rings: &[&[(f64, f64)]]) -> Unit {
+        let rings: Box<[Box<[LatLon]>]> = rings
+            .iter()
+            .map(|ring| ring.iter().map(|&(x, y)| at(x, y)).collect())
+            .collect();
+        Unit {
+            id: Some(id.into()),
+            kind,
+            shape: Box::new([Polygon { rings }]),
+        }
+    }
+
+    fn square(x0: f64, y0: f64, x1: f64, y1: f64) -> [(f64, f64); 4] {
+        [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+    }
+
+    fn corner(x: f64, y: f64) -> Point {
+        origin().project(at(x, y))
+    }
+
+    fn close(a: Point, b: Point) -> bool {
+        distance(a, b) < 0.05
+    }
+
+    const L_SHAPE: [(f64, f64); 6] = [
+        (0.0, 0.0),
+        (6.0, 0.0),
+        (6.0, 2.0),
+        (2.0, 2.0),
+        (2.0, 6.0),
+        (0.0, 6.0),
+    ];
+    const U_SHAPE: [(f64, f64); 8] = [
+        (0.0, 0.0),
+        (6.0, 0.0),
+        (6.0, 6.0),
+        (4.0, 6.0),
+        (4.0, 2.0),
+        (2.0, 2.0),
+        (2.0, 6.0),
+        (0.0, 6.0),
+    ];
+
+    fn shape_of(points: &[(f32, f32)]) -> Vec<Shape> {
+        vec![shape(points)]
+    }
+
+    #[test]
+    fn straight_lines_must_stay_inside_the_shape() {
+        let l = shape_of(&[
+            (0.0, 0.0),
+            (6.0, 0.0),
+            (6.0, 2.0),
+            (2.0, 2.0),
+            (2.0, 6.0),
+            (0.0, 6.0),
+        ]);
+        assert!(visible(&l, [1.0, 5.0], [1.0, 1.0]));
+        assert!(visible(&l, [0.5, 0.5], [5.5, 1.5]));
+        assert!(!visible(&l, [1.0, 5.0], [5.0, 1.0]));
+        assert!(!visible(&l, [1.0, 4.0], [4.0, 1.0]));
+        assert!(visible(&l, [0.0, 0.0], [6.0, 0.0]));
+        assert!(visible(&l, [1.0, 3.0], [3.0, 1.0]));
+    }
+
+    #[test]
+    fn straight_lines_must_not_cross_a_hole() {
+        let outer: Ring =
+            [[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0]].into();
+        let hole: Ring =
+            [[3.0, 3.0], [7.0, 3.0], [7.0, 7.0], [3.0, 7.0]].into();
+        let plaza = [Shape {
+            rings: Box::new([outer, hole]),
+        }];
+        assert!(!visible(&plaza, [1.0, 5.0], [9.0, 5.0]));
+        assert!(visible(&plaza, [1.0, 1.0], [9.0, 1.0]));
+        assert!(visible(&plaza, [3.0, 7.0], [7.0, 7.0]));
+    }
+
+    #[test]
+    fn a_visibility_test_is_not_fooled_by_touching_walls() {
+        // Sharing an endpoint, or one end resting on a wall, is not a crossing;
+        // an X is.
+        assert!(!crosses([0.0, 0.0], [2.0, 0.0], [2.0, 0.0], [2.0, 2.0]));
+        assert!(!crosses([0.0, 0.0], [2.0, 0.0], [1.0, 0.0], [1.0, 2.0]));
+        assert!(crosses([0.0, 0.0], [2.0, 2.0], [0.0, 2.0], [2.0, 0.0]));
+        // parallel
+        assert!(!crosses([0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]));
+    }
+
+    #[test]
+    fn only_bending_corners_become_waypoints() {
+        let count = |points: &[(f32, f32)]| {
+            shape_of(points).iter().flat_map(reflex_corners).count()
+        };
+        assert_eq!(count(&[(0.0, 0.0), (4.0, 0.0), (4.0, 4.0), (0.0, 4.0)]), 0);
+        assert_eq!(
+            count(&[
+                (0.0, 0.0),
+                (6.0, 0.0),
+                (6.0, 2.0),
+                (2.0, 2.0),
+                (2.0, 6.0),
+                (0.0, 6.0)
+            ]),
+            1
+        );
+        // Orientation must not matter.
+        assert_eq!(
+            count(&[
+                (0.0, 6.0),
+                (2.0, 6.0),
+                (2.0, 2.0),
+                (6.0, 2.0),
+                (6.0, 0.0),
+                (0.0, 0.0)
+            ]),
+            1
+        );
+        // A vertex in the middle of a straight wall is not a corner.
+        assert_eq!(
+            count(&[
+                (0.0, 0.0),
+                (2.0, 0.0),
+                (4.0, 0.0),
+                (4.0, 4.0),
+                (0.0, 4.0)
+            ]),
+            0
+        );
+        // A hole contributes all four of its corners, a U two.
+        let outer: Ring =
+            [[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0]].into();
+        let hole: Ring =
+            [[3.0, 3.0], [7.0, 3.0], [7.0, 7.0], [3.0, 7.0]].into();
+        assert_eq!(
+            [Shape {
+                rings: Box::new([outer, hole])
+            }]
+            .iter()
+            .flat_map(reflex_corners)
+            .count(),
+            4
+        );
+        let u = [
+            (0.0, 0.0),
+            (6.0, 0.0),
+            (6.0, 6.0),
+            (4.0, 6.0),
+            (4.0, 2.0),
+            (2.0, 2.0),
+            (2.0, 6.0),
+            (0.0, 6.0),
+        ];
+        assert_eq!(count(&u), 2);
+    }
+
+    #[test]
+    fn a_concave_shape_gets_an_interior_point() {
+        let u = shape_of(&[
+            (0.0, 0.0),
+            (6.0, 0.0),
+            (6.0, 6.0),
+            (4.0, 6.0),
+            (4.0, 2.0),
+            (2.0, 2.0),
+            (2.0, 6.0),
+            (0.0, 6.0),
+        ]);
+        let centroid = center_of(&u);
+        assert!(
+            !contains_any(&u, centroid),
+            "the centroid of a U sits in its notch: {centroid:?}"
+        );
+        assert!(contains_any(&u, interior_point(&u)));
+
+        let convex =
+            shape_of(&[(0.0, 0.0), (4.0, 0.0), (4.0, 2.0), (0.0, 2.0)]);
+        assert_eq!(interior_point(&convex), [2.0, 1.0]);
+    }
+
+    #[test]
+    fn a_point_beside_a_wall_snaps_onto_it() {
+        let square =
+            shape_of(&[(0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0)]);
+        assert_eq!(closest_boundary_point(&square, [12.0, 5.0]), [10.0, 5.0]);
+        assert!(!walkable(&square, [10.2, 5.0]));
+        assert!(walkable(&square, [10.0, 5.0]));
+    }
+
+    fn lone(unit: Unit) -> RoutedUnit {
+        let g = graph(vec![level(0, vec![unit], vec![])]);
+        g.units.into_vec().remove(0)
+    }
+
+    #[test]
+    fn walking_in_a_convex_unit_needs_no_corners() {
+        let hall = lone(poly_unit(
+            "hall",
+            UnitKind::Walkway,
+            &[&square(0.0, 0.0, 4.0, 2.0)],
+        ));
+        let (cost, via) =
+            hall.walk(corner(0.5, 1.0), corner(3.5, 1.0)).unwrap();
+        assert!(via.is_empty());
+        assert!((cost - meters(3.0)).abs() < 0.01);
+    }
+
+    #[test]
+    fn walking_in_an_l_bends_around_the_corner() {
+        let hall = lone(poly_unit("hall", UnitKind::Walkway, &[&L_SHAPE]));
+        let (cost, via) =
+            hall.walk(corner(1.0, 5.0), corner(5.0, 1.0)).unwrap();
+        assert_eq!(via.len(), 1);
+        assert!(close(via[0], corner(2.0, 2.0)), "{:?}", via[0]);
+        // (1, 5) -> (2, 2) -> (5, 1): two legs of sqrt(1 + 9) cells each.
+        assert!(
+            (cost - meters(2.0 * 10.0_f64.sqrt())).abs() < 0.02,
+            "{cost}"
+        );
+    }
+
+    #[test]
+    fn walking_in_a_u_follows_both_inner_corners() {
+        let hall = lone(poly_unit("hall", UnitKind::Walkway, &[&U_SHAPE]));
+        let (_, via) = hall.walk(corner(1.0, 5.0), corner(5.0, 5.0)).unwrap();
+        assert_eq!(via.len(), 2);
+        assert!(
+            close(via[0], corner(2.0, 2.0)) && close(via[1], corner(4.0, 2.0))
+        );
+        // And back again, in reverse.
+        let (_, back) = hall.walk(corner(5.0, 5.0), corner(1.0, 5.0)).unwrap();
+        assert!(
+            close(back[0], corner(4.0, 2.0))
+                && close(back[1], corner(2.0, 2.0))
+        );
+    }
+
+    #[test]
+    fn walking_around_a_hole_uses_the_hole_corners() {
+        let plaza = lone(poly_unit(
+            "plaza",
+            UnitKind::Room,
+            &[&square(0.0, 0.0, 10.0, 10.0), &square(3.0, 3.0, 7.0, 7.0)],
+        ));
+        let (cost, via) =
+            plaza.walk(corner(0.0, 5.0), corner(10.0, 5.0)).unwrap();
+        assert_eq!(via.len(), 2);
+        let expected = 2.0 * 13.0_f64.sqrt() + 4.0;
+        assert!((cost - meters(expected)).abs() < 0.02, "{cost}");
+    }
+
+    #[test]
+    fn separate_parts_of_one_unit_cannot_be_walked_between() {
+        let parts = Unit {
+            id: Some("split".into()),
+            kind: UnitKind::Room,
+            shape: Box::new([
+                Polygon {
+                    rings: Box::new([[
+                        (0.0, 0.0),
+                        (1.0, 0.0),
+                        (1.0, 1.0),
+                        (0.0, 1.0),
+                    ]
+                    .iter()
+                    .map(|&(x, y)| at(x, y))
+                    .collect()]),
+                },
+                Polygon {
+                    rings: Box::new([[
+                        (3.0, 0.0),
+                        (4.0, 0.0),
+                        (4.0, 1.0),
+                        (3.0, 1.0),
+                    ]
+                    .iter()
+                    .map(|&(x, y)| at(x, y))
+                    .collect()]),
+                },
+            ]),
+        };
+        let split = lone(parts);
+        assert!(split.walk(corner(0.5, 0.5), corner(3.5, 0.5)).is_none());
+        assert!(split.walk(corner(0.2, 0.5), corner(0.8, 0.5)).is_some());
+    }
+
+    #[test]
+    fn a_route_turns_the_corner_of_an_l_shaped_corridor() {
+        let g = graph(vec![level(
+            0,
+            vec![
+                poly_unit("hall", UnitKind::Walkway, &[&L_SHAPE]),
+                unit("north", UnitKind::Room, 0.0, 6.0, 2.0, 8.0),
+                unit("east", UnitKind::Room, 6.0, 0.0, 8.0, 2.0),
+            ],
+            vec![door(0.5, 6.0, 1.5, 6.0), door(6.0, 0.5, 6.0, 1.5)],
+        )]);
+        let route = g.route(room("north"), room("east")).unwrap();
+        let points = &route.legs[0].points;
+        assert_eq!(points.len(), 5); // centre, door, corner, door, centre
+        assert!(close(points[2], corner(2.0, 2.0)), "{:?}", points[2]);
+        assert!(
+            (route.length - meters(2.0 + 2.0 * 17.0_f64.sqrt())).abs() < 0.03,
+            "{}",
+            route.length
+        );
+    }
+
+    #[test]
+    fn a_route_goes_round_both_inner_corners_of_a_u() {
+        let g = graph(vec![level(
+            0,
+            vec![
+                poly_unit("hall", UnitKind::Walkway, &[&U_SHAPE]),
+                unit("left", UnitKind::Room, 0.0, 6.0, 2.0, 8.0),
+                unit("right", UnitKind::Room, 4.0, 6.0, 6.0, 8.0),
+            ],
+            vec![door(0.5, 6.0, 1.5, 6.0), door(4.5, 6.0, 5.5, 6.0)],
+        )]);
+        let route = g.route(room("left"), room("right")).unwrap();
+        assert_eq!(route.legs[0].points.len(), 6);
+        assert!(
+            (route.length - meters(2.0 + 2.0 * 17.0_f64.sqrt() + 2.0)).abs()
+                < 0.03
+        );
+    }
+
+    #[test]
+    fn a_room_whose_centroid_is_outside_can_still_be_routed_to() {
+        let g = graph(vec![level(
+            0,
+            vec![
+                poly_unit("hall", UnitKind::Walkway, &[&U_SHAPE]),
+                unit("left", UnitKind::Room, 0.0, 6.0, 2.0, 8.0),
+            ],
+            vec![door(0.5, 6.0, 1.5, 6.0)],
+        )]);
+        let route = g.route(room("left"), room("hall")).unwrap();
+        let end = *route.legs[0].points.last().unwrap();
+        assert!(contains_any(
+            &g.units[g.resolve(room("hall")).unwrap().unit].shape,
+            end
+        ));
+        // The walk from the door to that spot stays in the hall:
+        // no stop is in the notch.
+        assert!(
+            route.legs[0]
+                .points
+                .iter()
+                .all(|p| !(p[0] > corner(2.2, 0.0)[0]
+                    && p[0] < corner(3.8, 0.0)[0]
+                    && p[1] > corner(0.0, 2.2)[1]))
+        );
+    }
+
+    #[test]
+    fn a_location_inside_a_bend_routes_around_it() {
+        let g = graph(vec![level(
+            0,
+            vec![
+                poly_unit("hall", UnitKind::Walkway, &[&L_SHAPE]),
+                unit("east", UnitKind::Room, 6.0, 0.0, 8.0, 2.0),
+            ],
+            vec![door(6.0, 0.5, 6.0, 1.5)],
+        )]);
+        let from = Endpoint::Point {
+            ordinal: 0,
+            position: corner(1.0, 5.0),
+        };
+        let route = g.route(from, room("east")).unwrap();
+        assert!(close(route.legs[0].points[1], corner(2.0, 2.0)));
+    }
+
+    #[test]
+    fn a_door_between_separate_parts_gives_no_route() {
+        // Two parts of one unit, the east one bigger so
+        // it holds the unit's centre.
+        let parts = Unit {
+            id: Some("split".into()),
+            kind: UnitKind::Room,
+            shape: Box::new([
+                Polygon {
+                    rings: Box::new([[
+                        (0.0, 0.0),
+                        (2.0, 0.0),
+                        (2.0, 1.0),
+                        (0.0, 1.0),
+                    ]
+                    .iter()
+                    .map(|&(x, y)| at(x, y))
+                    .collect()]),
+                },
+                Polygon {
+                    rings: Box::new([[
+                        (4.0, 0.0),
+                        (8.0, 0.0),
+                        (8.0, 1.0),
+                        (4.0, 1.0),
+                    ]
+                    .iter()
+                    .map(|&(x, y)| at(x, y))
+                    .collect()]),
+                },
+            ]),
+        };
+        let g = graph(vec![level(
+            0,
+            vec![
+                parts,
+                unit("west", UnitKind::Room, -2.0, 0.0, 0.0, 1.0),
+                unit("east", UnitKind::Room, 8.0, 0.0, 10.0, 1.0),
+            ],
+            vec![door(0.0, 0.4, 0.0, 0.6), door(8.0, 0.4, 8.0, 0.6)],
+        )]);
+        assert!(matches!(
+            g.route(room("west"), room("east")),
+            Err(Error::NoRoute)
+        ));
+        assert!(matches!(
+            g.route(room("west"), room("split")),
+            Err(Error::NoRoute)
+        ));
+        assert!(g.route(room("east"), room("split")).is_ok());
     }
 }
