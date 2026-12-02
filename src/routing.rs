@@ -135,13 +135,6 @@ impl Ord for Cell {
         self.max.total_cmp(&other.max)
     }
 }
-fn cost_bits(cost: f32) -> u32 {
-    assert!(
-        cost.is_finite() && cost >= 0.0,
-        "routing cost must be finite and nonnegative, got {cost}"
-    );
-    cost.to_bits()
-}
 
 fn polylabel(shapes: &[Shape], precision: f32) -> Point {
     assert!(!shapes.is_empty());
