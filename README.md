@@ -14,12 +14,16 @@ wasm-pack build --target web
 python3 -m http.server 3000
 ```
 
+Or using Just
+```sh
+just dev
+```
+
 Open [the demo](http://localhost:3000). The build writes the JavaScript module,
 WebAssembly binary, and TypeScript declarations to `pkg/`. Keep these files
 together when serving your own app.
 
 ## JavaScript
-
 Place this HTML in a page at the repository root. Giving the canvas an explicit
 size and setting `touch-action` lets users pan the map with touch.
 
@@ -46,35 +50,7 @@ map.onRoomClick(({ roomId, ordinal }) => {
 });
 ```
 
-## TypeScript
-
-Use the same HTML and module import. Compile the following `app.ts` to an ES
-module named `app.js` alongside the page. TypeScript reads the declarations in
-`pkg/`. The local `RoomClick` type describes the callback payload.
-
-```ts
-import init, { MapView } from "./pkg/map_engine.js";
-
-type RoomClick = { roomId: string; ordinal: number };
-
-await init();
-const canvas = document.querySelector("#map");
-const output = document.querySelector("#room");
-if (!(canvas instanceof HTMLCanvasElement) || !output) {
-  throw new Error("Expected #map canvas and #room output");
-}
-const map = await MapView.create(canvas);
-const response = await fetch("./examples/routing/map.geojson");
-if (!response.ok) throw new Error(`Map request failed (${response.status})`);
-map.setImdf([await response.text()]);
-
-map.onRoomClick(({ roomId, ordinal }: RoomClick) => {
-  output.textContent = `Room ${roomId}, floor ${ordinal}`;
-});
-```
-
 ## API reference
-
 The module exports the default async initializer `init()`, the `MapView` class,
 and `setLogLevel(app, dependencies?)`. Log levels are `off`, `error`, `warn`,
 `info`, `debug`, and `trace`. The defaults are `info` for the engine and `warn`
