@@ -5,12 +5,7 @@ use bytemuck::{Pod, Zeroable};
 use crate::geo::{LatLon, Projection};
 use crate::routing::Route;
 
-type Rgba = [u8; 4];
-
-const LOCATION_COLOR: Rgba = [66, 133, 244, 255];
-const ROUTE_COLOR: Rgba = [255, 196, 0, 255];
-const START_COLOR: Rgba = [52, 168, 83, 255];
-const END_COLOR: Rgba = [234, 67, 53, 255];
+use crate::palette::Slot;
 
 const LOCATION_RADIUS_PX: f32 = 9.0;
 const ENDPOINT_RADIUS_PX: f32 = 8.0;
@@ -20,7 +15,7 @@ const ROUTE_WIDTH_PX: f32 = 6.0;
 #[derive(Debug, Clone, Copy, PartialEq, Pod, Zeroable)]
 pub struct Marker {
     pub position: [f32; 2],
-    pub color: Rgba,
+    pub color: u32,
     pub radius: f32,
 }
 
@@ -29,7 +24,7 @@ pub struct Marker {
 pub struct Segment {
     pub a: [f32; 2],
     pub b: [f32; 2],
-    pub color: Rgba,
+    pub color: u32,
     pub width: f32,
 }
 
@@ -67,7 +62,7 @@ pub fn build(
         }
         per_level.entry(location.ordinal).or_default().0.push(Marker {
             position: projection.project(location.position),
-            color: LOCATION_COLOR,
+            color: Slot::Location as u32,
             radius: LOCATION_RADIUS_PX,
         });
     }
@@ -78,7 +73,7 @@ pub fn build(
             segments.extend(leg.points.windows(2).map(|pair| Segment {
                 a: pair[0],
                 b: pair[1],
-                color: ROUTE_COLOR,
+                color: Slot::Route as u32,
                 width: ROUTE_WIDTH_PX,
             }));
         }
@@ -89,14 +84,14 @@ pub fn build(
                     .legs
                     .first()
                     .and_then(|l| Some((l.ordinal, *l.points.first()?))),
-                START_COLOR,
+                Slot::Start as u32,
             ),
             (
                 route
                     .legs
                     .last()
                     .and_then(|l| Some((l.ordinal, *l.points.last()?))),
-                END_COLOR,
+                Slot::End as u32,
             ),
         ];
         for (end, color) in ends {
