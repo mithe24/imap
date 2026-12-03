@@ -7,6 +7,7 @@ mod gesture;
 mod logging;
 mod mesh;
 mod overlay;
+mod palette;
 
 #[cfg(target_arch = "wasm32")]
 mod input;

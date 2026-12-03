@@ -109,6 +109,7 @@
     const MAPS = {
       routing: {
         file: "./examples/routing/map.geojson",
+        attention: [["room-a", "low"], ["room-b", "med"], ["room-d", "high"]],
         center: {
           lat: 0.00008993,
           lon: 0.00017986,
@@ -219,8 +220,18 @@
         );
       }
       const geojson = await response.text();
+      map.setColorScheme({
+        background: "#18232b",
+        floor: "#394952",
+        room: "#bca387",
+        walkway: "#cad4cd",
+        route: "#ffe45c",
+        low: "#83d1cd",
+        med: "#f7b755",
+        high: "#f46c66"
+      });
       map.setImdf([geojson]);
-
+      map.setRoomAttentionBatch(sample.attention ?? []);
 
       map.centerOn(
         sample.center.lat,

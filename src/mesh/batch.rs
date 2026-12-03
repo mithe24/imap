@@ -10,7 +10,7 @@ impl BatchBuilder {
         &mut self,
         polygon: &Polygon,
         projection: &Projection,
-        color: Rgba,
+        color: Slot,
     ) {
         let has_exterior =
             polygon.rings.first().is_some_and(|r| open_ring(r).len() >= 3);
@@ -33,8 +33,33 @@ impl BatchBuilder {
             for &point in ring {
                 let position = projection.project(point);
                 flat.extend(position);
-                self.vertices.push(Vertex { position, color });
+                self.vertices.push(Vertex {
+                    position,
+                    color: color as u32,
+                    symbol_uv: [0.; 2],
+                });
                 count += 1;
+            }
+        }
+
+        if matches!(color, Slot::Restroom | Slot::Elevator | Slot::Escalator) {
+            let vertices = &mut self.vertices[base as usize..];
+            let mut min = vertices[0].position;
+            let mut max = min;
+            for vertex in vertices.iter() {
+                for axis in 0..2 {
+                    min[axis] = min[axis].min(vertex.position[axis]);
+                    max[axis] = max[axis].max(vertex.position[axis]);
+                }
+            }
+            let bounds = Bounds { min, max };
+            let [w, h] = bounds.size();
+            let radius = (0.36 * w.min(h)).clamp(0.001, 2.0);
+            let center = bounds.center();
+            for vertex in vertices {
+                vertex.symbol_uv = std::array::from_fn(|i| {
+                    (vertex.position[i] - center[i]) / radius
+                });
             }
         }
 
@@ -54,17 +79,17 @@ impl BatchBuilder {
         points: &[LatLon],
         closed: bool,
         projection: &Projection,
-        color: Rgba,
+        color: Slot,
     ) {
         let points = if closed { open_ring(points) } else { points };
         let base = self.vertices.len() as u32;
         let count = points.len() as u32;
 
-        self.vertices.extend(
-            points
-                .iter()
-                .map(|&p| Vertex { position: projection.project(p), color }),
-        );
+        self.vertices.extend(points.iter().map(|&p| Vertex {
+            position: projection.project(p),
+            color: color as u32,
+            symbol_uv: [0.; 2],
+        }));
         self.indices.extend((1..count).flat_map(|i| [base + i - 1, base + i]));
         if closed && count >= 3 {
             self.indices.extend([base + count - 1, base]);

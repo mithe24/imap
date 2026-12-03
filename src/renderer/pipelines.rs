@@ -29,7 +29,7 @@ pub(super) fn create_pipeline(
         },
         fragment: Some(wgpu::FragmentState {
             module: &shader,
-            entry_point: Some("fs_main"),
+            entry_point: Some("fs_material"),
             compilation_options: Default::default(),
             targets: &[Some(format.into())],
         }),

@@ -9,17 +9,16 @@ use crate::error::{Error, Result};
 use crate::mesh::{Batch, Mesh, Vertex};
 use crate::overlay::{LevelOverlay, Marker, Segment};
 
-const CLEAR_COLOR: wgpu::Color =
-    wgpu::Color { r: 0.06, g: 0.07, b: 0.09, a: 1.0 };
-const VERTEX_ATTRS: [wgpu::VertexAttribute; 2] =
-    wgpu::vertex_attr_array![0 => Float32x2, 1 => Unorm8x4];
+use crate::palette::{Palette, Slot};
+const VERTEX_ATTRS: [wgpu::VertexAttribute; 3] =
+    wgpu::vertex_attr_array![0 => Float32x2, 1 => Uint32, 2 => Float32x2];
 
 const MARKER_ATTRS: [wgpu::VertexAttribute; 3] =
-    wgpu::vertex_attr_array![0 => Float32x2, 1 => Unorm8x4, 2 => Float32];
+    wgpu::vertex_attr_array![0 => Float32x2, 1 => Uint32, 2 => Float32];
 const SEGMENT_ATTRS: [wgpu::VertexAttribute; 4] = wgpu::vertex_attr_array![
     0 => Float32x2,
     1 => Float32x2,
-    2 => Unorm8x4,
+    2 => Uint32,
     3 => Float32
 ];
 
@@ -56,12 +55,28 @@ pub struct Renderer {
     segment_pipeline: wgpu::RenderPipeline,
     marker_pipeline: wgpu::RenderPipeline,
     view_buffer: wgpu::Buffer,
+    palette_buffer: wgpu::Buffer,
+    background: wgpu::Color,
     view_bind_group: wgpu::BindGroup,
     levels: Box<[GpuLevel]>,
     overlay: Box<[GpuOverlay]>,
 }
 
+fn background(palette: &Palette) -> wgpu::Color {
+    let [r, g, b, a] = palette.0[Slot::Background as usize].map(f64::from);
+    wgpu::Color { r, g, b, a }
+}
+
 impl Renderer {
+    pub fn set_palette(&mut self, palette: &Palette) {
+        self.background = background(palette);
+        self.queue.write_buffer(
+            &self.palette_buffer,
+            0,
+            bytemuck::cast_slice(&palette.0),
+        );
+    }
+
     pub async fn new(canvas: HtmlCanvasElement) -> Result<Self> {
         let (width, height) = (canvas.width().max(1), canvas.height().max(1));
 
@@ -106,29 +121,42 @@ impl Renderer {
             mapped_at_creation: false,
         });
 
+        let palette = Palette::default();
+        let palette_buffer = device.create_buffer_init(&BufferInitDescriptor {
+            label: Some("map colors"),
+            contents: bytemuck::cast_slice(&palette.0),
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+        });
+        let uniform = |binding| wgpu::BindGroupLayoutEntry {
+            binding,
+            visibility: wgpu::ShaderStages::VERTEX,
+            ty: wgpu::BindingType::Buffer {
+                ty: wgpu::BufferBindingType::Uniform,
+                has_dynamic_offset: false,
+                min_binding_size: None,
+            },
+            count: None,
+        };
         let bind_group_layout =
             device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
                 label: Some("view layout"),
-                entries: &[wgpu::BindGroupLayoutEntry {
-                    binding: 0,
-                    visibility: wgpu::ShaderStages::VERTEX,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Uniform,
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                }],
+                entries: &[uniform(0), uniform(1)],
             });
 
         let view_bind_group =
             device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("view"),
                 layout: &bind_group_layout,
-                entries: &[wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: view_buffer.as_entire_binding(),
-                }],
+                entries: &[
+                    wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: view_buffer.as_entire_binding(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 1,
+                        resource: palette_buffer.as_entire_binding(),
+                    },
+                ],
             });
 
         let fill_pipeline = create_pipeline(
@@ -179,6 +207,8 @@ impl Renderer {
             segment_pipeline,
             marker_pipeline,
             view_buffer,
+            palette_buffer,
+            background: background(&palette),
             view_bind_group,
             levels: Box::default(),
             overlay: Box::default(),
@@ -223,7 +253,7 @@ impl Renderer {
                             view: &view,
                             resolve_target: None,
                             ops: wgpu::Operations {
-                                load: wgpu::LoadOp::Clear(CLEAR_COLOR),
+                                load: wgpu::LoadOp::Clear(self.background),
                                 store: wgpu::StoreOp::Store,
                             },
                             depth_slice: None,

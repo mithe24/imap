@@ -1,5 +1,6 @@
 use super::*;
 use crate::imdf::Unit;
+use crate::imdf::UnitKind;
 
 fn ll(x: f64, y: f64) -> LatLon {
     LatLon { lat: y, lon: x }
@@ -28,7 +29,7 @@ fn square(x0: f64, y0: f64, x1: f64, y1: f64) -> Vec<(f64, f64)> {
 fn filled(polygon: &Polygon) -> BatchBuilder {
     crate::logging::init_test();
     let mut batch = BatchBuilder::default();
-    batch.fill(polygon, &origin(), [1, 2, 3, 255]);
+    batch.fill(polygon, &origin(), Slot::Room);
     batch
 }
 
@@ -69,7 +70,7 @@ fn assert_close(a: f32, b: f32) {
 
 #[test]
 fn vertex_layout_matches_what_the_shader_expects() {
-    assert_eq!(std::mem::size_of::<Vertex>(), 12);
+    assert_eq!(std::mem::size_of::<Vertex>(), 20);
 }
 
 #[test]
@@ -146,13 +147,13 @@ fn a_hole_with_too_few_points_is_ignored() {
 fn closed_lines_loop_and_open_lines_do_not() {
     let mut batch = BatchBuilder::default();
     let points = ring(&square(0.0, 0.0, S, S));
-    batch.line(&points, true, &origin(), [0; 4]);
+    batch.line(&points, true, &origin(), Slot::Wall);
     assert_eq!(batch.vertices.len(), 4);
     assert_eq!(batch.indices.len(), 8);
     assert_eq!(&batch.indices[6..], &[3, 0]);
 
     let mut open = BatchBuilder::default();
-    open.line(&points, false, &origin(), [0; 4]);
+    open.line(&points, false, &origin(), Slot::Wall);
     assert_eq!(open.vertices.len(), 5);
     assert_eq!(open.indices.len(), 8);
 }
@@ -161,11 +162,11 @@ fn closed_lines_loop_and_open_lines_do_not() {
 fn lines_with_too_few_points_do_not_invent_segments() {
     let origin = origin();
     let mut batch = BatchBuilder::default();
-    batch.line(&ring(&[]), false, &origin, [0; 4]);
-    batch.line(&ring(&[(0.0, 0.0)]), false, &origin, [0; 4]);
+    batch.line(&ring(&[]), false, &origin, Slot::Wall);
+    batch.line(&ring(&[(0.0, 0.0)]), false, &origin, Slot::Wall);
     assert!(batch.indices.is_empty());
 
-    batch.line(&ring(&[(0.0, 0.0), (S, 0.0)]), true, &origin, [0; 4]);
+    batch.line(&ring(&[(0.0, 0.0), (S, 0.0)]), true, &origin, Slot::Wall);
     // one segment, no closing edge for a 2-point ring
     assert_eq!(batch.indices.len(), 2);
 }
@@ -258,8 +259,8 @@ fn units_are_colored_by_kind_over_a_floor_colored_base() {
     let mesh = Mesh::build(&sample(), &origin()).unwrap();
     let colors: Vec<_> =
         mesh.levels[0].fills.vertices.iter().map(|v| v.color).collect();
-    assert!(colors.contains(&FLOOR));
-    assert!(colors.contains(&unit_color(UnitKind::Stairs)));
+    assert!(colors.contains(&(Slot::Floor as u32)));
+    assert!(colors.contains(&(Slot::Stairs as u32)));
 }
 
 #[test]

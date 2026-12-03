@@ -6,32 +6,16 @@ use bytemuck::{Pod, Zeroable};
 
 use crate::error::{Error, Result};
 use crate::geo::{LatLon, Projection, open_ring};
-use crate::imdf::{Indoor, Level, Polygon, UnitKind};
+use crate::imdf::{Indoor, Level, Polygon};
 
-type Rgba = [u8; 4];
-
-const FLOOR: Rgba = [38, 44, 54, 255];
-const WALL: Rgba = [18, 21, 27, 255];
-const FOOTPRINT: Rgba = [120, 130, 145, 255];
-const OPENING: Rgba = [245, 245, 245, 255];
-
-fn unit_color(kind: UnitKind) -> Rgba {
-    match kind {
-        UnitKind::Room => [74, 104, 150, 255],
-        UnitKind::Walkway => [176, 184, 196, 255],
-        UnitKind::Stairs => [226, 160, 64, 255],
-        UnitKind::Elevator => [150, 110, 200, 255],
-        UnitKind::Escalator => [200, 110, 150, 255],
-        UnitKind::Restroom => [90, 160, 140, 255],
-        UnitKind::Other => [90, 96, 108, 255],
-    }
-}
+use crate::palette::Slot;
 
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Pod, Zeroable)]
 pub struct Vertex {
     pub position: [f32; 2],
-    pub color: Rgba,
+    pub color: u32,
+    pub symbol_uv: [f32; 2],
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -122,22 +106,22 @@ fn build_level(
     let mut lines = BatchBuilder::default();
 
     for polygon in level.outline.iter() {
-        fills.fill(polygon, projection, FLOOR);
+        fills.fill(polygon, projection, Slot::Floor);
     }
     for unit in level.units.iter() {
-        let color = unit_color(unit.kind);
+        let color = Slot::from(unit.kind);
         for polygon in unit.shape.iter() {
             fills.fill(polygon, projection, color);
             for ring in polygon.rings.iter() {
-                lines.line(ring, true, projection, WALL);
+                lines.line(ring, true, projection, Slot::Wall);
             }
         }
     }
     for ring in footprints.iter().flat_map(|p| p.rings.iter()) {
-        lines.line(ring, true, projection, FOOTPRINT);
+        lines.line(ring, true, projection, Slot::Footprint);
     }
     for opening in level.openings.iter() {
-        lines.line(opening, false, projection, OPENING);
+        lines.line(opening, false, projection, Slot::Opening);
     }
 
     LevelMesh {
