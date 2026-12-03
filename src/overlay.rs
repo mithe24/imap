@@ -47,6 +47,7 @@ pub fn build(
     route: Option<&Route>,
     projection: &Projection,
     levels: &[i32],
+    attention: impl IntoIterator<Item = (i32, Marker)>,
 ) -> Box<[LevelOverlay]> {
     let mut per_level: BTreeMap<i32, (Vec<Marker>, Vec<Segment>)> =
         BTreeMap::new();
@@ -105,6 +106,10 @@ pub fn build(
         }
     }
 
+    for (ordinal, badge) in attention {
+        per_level.entry(ordinal).or_default().0.push(badge);
+    }
+
     per_level
         .into_iter()
         .map(|(ordinal, (markers, segments))| LevelOverlay {
@@ -142,7 +147,7 @@ mod tests {
 
     #[test]
     fn nothing_to_show_gives_an_empty_overlay() {
-        assert!(build(&[], None, &projection(), &[0]).is_empty());
+        assert!(build(&[], None, &projection(), &[0], []).is_empty());
     }
 
     #[test]
@@ -159,7 +164,7 @@ mod tests {
             location("c", 0),
             location("lost", 7),
         ];
-        let overlay = build(&locations, None, &projection(), &[0, 1]);
+        let overlay = build(&locations, None, &projection(), &[0, 1], []);
 
         let counts: Vec<_> =
             overlay.iter().map(|l| (l.ordinal, l.markers.len())).collect();
@@ -173,7 +178,7 @@ mod tests {
             leg(0, &[[0.0, 0.0], [1.0, 0.0], [2.0, 0.0]]),
             leg(1, &[[2.0, 0.0], [3.0, 0.0]]),
         ]);
-        let overlay = build(&[], Some(&route), &projection(), &[0, 1]);
+        let overlay = build(&[], Some(&route), &projection(), &[0, 1], []);
 
         assert_eq!(overlay[0].segments.len(), 2);
         assert_eq!(overlay[1].segments.len(), 1);
@@ -187,13 +192,13 @@ mod tests {
             leg(0, &[[0.0, 0.0], [1.0, 0.0]]),
             leg(1, &[[5.0, 5.0], [6.0, 6.0]]),
         ]);
-        let overlay = build(&[], Some(&route), &projection(), &[0, 1]);
+        let overlay = build(&[], Some(&route), &projection(), &[0, 1], []);
 
         assert_eq!(overlay[0].markers.len(), 1);
-        assert_eq!(overlay[0].markers[0].color, START_COLOR);
+        assert_eq!(overlay[0].markers[0].color, Slot::Start as u32);
         assert_eq!(overlay[0].markers[0].position, [0.0, 0.0]);
         assert_eq!(overlay[1].markers.len(), 1);
-        assert_eq!(overlay[1].markers[0].color, END_COLOR);
+        assert_eq!(overlay[1].markers[0].color, Slot::End as u32);
         assert_eq!(overlay[1].markers[0].position, [6.0, 6.0]);
     }
 
@@ -201,16 +206,19 @@ mod tests {
     fn route_markers_draw_after_location_markers() {
         let route = route(vec![leg(0, &[[0.0, 0.0], [1.0, 0.0]])]);
         let overlay =
-            build(&[location("me", 0)], Some(&route), &projection(), &[0]);
+            build(&[location("me", 0)], Some(&route), &projection(), &[0], []);
         let colors: Vec<_> =
             overlay[0].markers.iter().map(|m| m.color).collect();
-        assert_eq!(colors, [LOCATION_COLOR, START_COLOR, END_COLOR]);
+        assert_eq!(
+            colors,
+            [Slot::Location as u32, Slot::Start as u32, Slot::End as u32]
+        );
     }
 
     #[test]
     fn a_route_on_a_single_point_has_markers_but_no_segments() {
         let route = route(vec![leg(0, &[[1.0, 1.0]])]);
-        let overlay = build(&[], Some(&route), &projection(), &[0]);
+        let overlay = build(&[], Some(&route), &projection(), &[0], []);
         assert!(overlay[0].segments.is_empty());
         assert_eq!(overlay[0].markers.len(), 2);
     }

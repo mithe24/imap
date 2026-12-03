@@ -92,12 +92,21 @@ for dependencies.
 | `map.resize()` | Sync the view after a canvas layout change. Window resize is handled automatically. |
 | `map.onRoomClick(callback)` | Receive `{ roomId, ordinal }` when a primary click or tap starts and ends in the same identified room. Returns a numeric subscription handle. Dragging more than 5 CSS pixels suppresses the click. |
 | `map.offRoomClick(handle)` | Remove that subscription. Returns whether it existed. |
+| `map.setRoomAttentionBatch(entries)` | Apply a list such as `[["room-a", "high"], ["room-b", null]]` in one redraw. Only listed rooms are updated. The last entry for a repeated ID wins. An invalid pair, level, or ID rejects the entire batch. |
+| `map.setRoomAttention(roomId, level)` | Draw a centered ! on the unit's floor. Use `"low"` (circle), `"med"` (diamond), `"high"` (triangle), or `null` to clear. Unknown IDs throw. Loading a new map clears badges. |
+| `map.setColorScheme(colors)` | Apply an object of `#RRGGBB` overrides. Each call starts from defaults. The palette persists across map loads. |
 | `map.setLocation(id, lat, lon, ordinal)` | Add a marker on a floor or move an existing marker by reusing its string ID. |
 | `map.removeLocation(id)` / `map.clearLocations()` | Remove one marker (returns whether it existed) or remove all markers. |
 | `map.routeBetweenRooms(from, to)` | Draw a route between two IMDF unit IDs, switch to its starting floor, and return its length in meters. |
 | `map.routeFromLocation(locationId, to)` | Route from a registered marker to an IMDF unit ID, with the same floor and distance behavior. |
 | `map.clearRoute()` | Remove the displayed route. |
 | `map.free()` | Release the view and its listeners when the canvas is removed. |
+
+Palette keys are `background`, `floor`, `wall`, `footprint`, `opening`,
+`room`, `walkway`, `stairs`, `elevator`, `escalator`, `restroom`, `other`,
+`location`, `route`, `start`, `end`, `low`, `med`, and `high`. Invalid keys or
+values throw before the scheme is applied. Use `map.setColorScheme({})` to
+restore the defaults.
 
 Map loading, floor selection, and routing can throw. The
 [demo source](index.html) shows how to report routing errors and build floor

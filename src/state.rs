@@ -1,3 +1,6 @@
+use crate::overlay::Marker;
+use crate::palette::Slot;
+use std::collections::BTreeMap;
 use web_sys::HtmlCanvasElement;
 
 use crate::camera::Camera;
@@ -18,6 +21,7 @@ pub struct State {
     level: i32,
     graph: Option<Graph>,
     locations: Vec<Location>,
+    attention: BTreeMap<String, (i32, Marker)>,
     route: Option<Route>,
 }
 
@@ -37,6 +41,7 @@ impl State {
             level: 0,
             graph: None,
             locations: Vec::new(),
+            attention: BTreeMap::new(),
             route: None,
         }
     }
@@ -88,6 +93,7 @@ impl State {
         self.camera.fit(mesh.bounds);
         self.graph = Some(Graph::build(indoor, &projection));
         self.projection = Some(projection);
+        self.attention.clear();
         self.route = None;
         self.refresh_overlay();
         self.redraw();
@@ -100,6 +106,37 @@ impl State {
         }
         log::debug!("switching to level {ordinal}");
         self.level = ordinal;
+        self.redraw();
+        Ok(())
+    }
+
+    pub fn set_attention(
+        &mut self,
+        updates: impl IntoIterator<Item = (String, Option<Slot>)>,
+    ) -> Result<()> {
+        let mut resolved = Vec::new();
+        for (id, slot) in updates {
+            let (level, position) = self
+                .graph
+                .as_ref()
+                .ok_or(Error::NoMapData)?
+                .room_center(&id)?;
+            let marker = slot.map(|slot| {
+                (level, Marker { position, color: slot as u32, radius: 12.0 })
+            });
+            resolved.push((id, marker));
+        }
+        if resolved.is_empty() {
+            return Ok(());
+        }
+        for (id, marker) in resolved {
+            if let Some(marker) = marker {
+                self.attention.insert(id, marker);
+            } else {
+                self.attention.remove(&id);
+            }
+        }
+        self.refresh_overlay();
         self.redraw();
         Ok(())
     }
@@ -212,6 +249,7 @@ impl State {
             self.route.as_ref(),
             &projection,
             &self.levels,
+            self.attention.values().copied(),
         );
         log::trace!("uploading overlays for {} levels", overlay.len());
         self.renderer.set_overlay(&overlay);

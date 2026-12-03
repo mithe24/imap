@@ -99,6 +99,72 @@ impl MapView {
         Ok(self.state.borrow_mut().set_indoor(&indoor)?)
     }
 
+    #[wasm_bindgen(js_name = setColorScheme)]
+    pub fn set_color_scheme(&self, scheme: JsValue) -> Result<(), JsValue> {
+        if !scheme.is_object() || js_sys::Array::is_array(&scheme) {
+            return Err("expected a color scheme object".into());
+        }
+        let object = js_sys::Object::from(scheme);
+        let mut palette = crate::palette::Palette::default();
+        for key in js_sys::Object::keys(&object) {
+            let name = key.as_string().unwrap();
+            let value = js_sys::Reflect::get(&object, &key)?
+                .as_string()
+                .ok_or_else(|| format!("expected #RRGGBB for '{name}'"))?;
+            palette.set(&name, &value)?;
+        }
+        let mut state = self.state.borrow_mut();
+        state.renderer.set_palette(&palette);
+        state.redraw();
+        Ok(())
+    }
+
+    #[wasm_bindgen(js_name = setRoomAttention)]
+    pub fn set_room_attention(
+        &self,
+        id: &str,
+        level: Option<String>,
+    ) -> Result<(), JsValue> {
+        let slot = attention_slot(level.as_deref())?;
+        Ok(self.state.borrow_mut().set_attention([(id.to_owned(), slot)])?)
+    }
+
+    #[wasm_bindgen(js_name = setRoomAttentionBatch)]
+    pub fn set_room_attention_batch(
+        &self,
+        #[wasm_bindgen(
+            unchecked_param_type = "ReadonlyArray<readonly [string, 'low' | 'med' | 'high' | null]>"
+        )]
+        entries: JsValue,
+    ) -> Result<(), JsValue> {
+        use wasm_bindgen::JsCast;
+        let entries = entries
+            .dyn_into::<js_sys::Array>()
+            .map_err(|_| "expected a list of room attention pairs")?;
+        let mut updates = Vec::with_capacity(entries.length() as usize);
+        for entry in entries {
+            let pair = entry
+                .dyn_into::<js_sys::Array>()
+                .map_err(|_| "expected [roomId, level]")?;
+            if pair.length() != 2 {
+                return Err("expected [roomId, level]".into());
+            }
+            let id =
+                pair.get(0).as_string().ok_or("expected a room ID string")?;
+            let value = pair.get(1);
+            let slot = if value.is_null() {
+                None
+            } else {
+                let level = value
+                    .as_string()
+                    .ok_or("expected low, med, high, or null")?;
+                attention_slot(Some(&level))?
+            };
+            updates.push((id, slot));
+        }
+        Ok(self.state.borrow_mut().set_attention(updates)?)
+    }
+
     /// Level ordinals present in the loaded data, ascending.
     pub fn levels(&self) -> Vec<i32> {
         self.state.borrow().levels().to_vec()
@@ -213,5 +279,18 @@ impl MapView {
     #[wasm_bindgen(js_name = setZoom)]
     pub fn set_zoom(&self, factor: f32) {
         self.state.borrow_mut().camera.zoom(factor as f32);
+    }
+}
+
+fn attention_slot(
+    level: Option<&str>,
+) -> Result<Option<crate::palette::Slot>, JsValue> {
+    use crate::palette::Slot;
+    match level {
+        None => Ok(None),
+        Some("low") => Ok(Some(Slot::Low)),
+        Some("med") => Ok(Some(Slot::Med)),
+        Some("high") => Ok(Some(Slot::High)),
+        _ => Err("expected low, med, high, or null".into()),
     }
 }
