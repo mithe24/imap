@@ -12,7 +12,7 @@ tracing-subscriber = {
 
 [package]
 name = "map-engine"
-version = "1.0.0"
+version = "1.1.0"
 edition = "2024"
 description = "Pannable, zoomable indoor map renderer (IMDF GeoJSON) built on wgpu"
 
