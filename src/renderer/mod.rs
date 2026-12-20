@@ -46,6 +46,7 @@ struct GpuLevel {
 }
 
 pub struct Renderer {
+    instance: wgpu::Instance,
     surface: wgpu::Surface<'static>,
     device: wgpu::Device,
     queue: wgpu::Queue,
@@ -198,6 +199,7 @@ impl Renderer {
         );
 
         Ok(Self {
+            instance,
             surface,
             device,
             queue,
@@ -221,14 +223,32 @@ impl Renderer {
         self.surface.configure(&self.device, &self.config);
     }
 
-    pub fn render(&self, camera: &Camera, level: i32) -> Result<()> {
+    pub fn render(
+        &mut self,
+        camera: &Camera,
+        level: i32,
+        canvas: &HtmlCanvasElement,
+    ) -> Result<()> {
         use wgpu::CurrentSurfaceTexture as Frame;
 
-        let frame = match self.surface.get_current_texture() {
+        let acquired = match self.surface.get_current_texture() {
+            Frame::Outdated => {
+                self.surface.configure(&self.device, &self.config);
+                self.surface.get_current_texture()
+            }
+            Frame::Lost => {
+                self.surface = self.instance.create_surface(
+                    wgpu::SurfaceTarget::Canvas(canvas.clone()),
+                )?;
+                self.surface.configure(&self.device, &self.config);
+                self.surface.get_current_texture()
+            }
+            frame => frame,
+        };
+        let frame = match acquired {
             Frame::Success(frame) | Frame::Suboptimal(frame) => frame,
             Frame::Outdated | Frame::Lost => {
-                self.surface.configure(&self.device, &self.config);
-                return Ok(());
+                return Err(Error::SurfaceUnavailable);
             }
             Frame::Timeout | Frame::Occluded => return Ok(()),
             Frame::Validation => return Err(Error::SurfaceValidation),
@@ -264,9 +284,9 @@ impl Renderer {
                     occlusion_query_set: None,
                     multiview_mask: None,
                 });
+            pass.set_bind_group(0, &self.view_bind_group, &[]);
             if let Some(level) = self.levels.iter().find(|l| l.ordinal == level)
             {
-                pass.set_bind_group(0, &self.view_bind_group, &[]);
                 for (pipeline, batch) in [
                     (&self.fill_pipeline, &level.fills),
                     (&self.line_pipeline, &level.lines),

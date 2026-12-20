@@ -61,54 +61,35 @@ mod tests {
     }
 
     #[test]
-    fn center_of_nothing_is_none() {
-        assert!(center_of(std::iter::empty()).is_none());
+    fn center_is_the_midpoint_of_the_coordinate_extremes() {
+        let points = [at(8.0, -2.0), at(-4.0, 7.0), at(0.0, 10.0)];
+        let center = Some(at(2.0, 4.0));
+        assert_eq!(center_of(std::iter::empty()), None);
+        assert_eq!(center_of([points[0]].into_iter()), Some(points[0]));
+        assert_eq!(center_of(points.into_iter()), center);
+        assert_eq!(center_of(points.into_iter().rev()), center);
     }
 
     #[test]
-    fn center_of_one_point_is_that_point() {
-        assert_eq!(
-            center_of([at(55.0, 10.0)].into_iter()),
-            Some(at(55.0, 10.0))
-        );
+    fn projection_scales_degrees_into_meters_at_its_origin() {
+        for (lat, longitude_scale) in [(0.0, 1.0), (60.0, 0.5)] {
+            let origin = at(lat, -20.0);
+            let projection = Projection::centered_on(origin);
+            assert_eq!(projection.project(origin), [0.0, 0.0]);
+            let [x, y] = projection.project(at(lat + 1.0, -19.0));
+            assert!((x - 111_195.0 * longitude_scale).abs() < 10.0, "{x}");
+            assert!((y - 111_195.0).abs() < 10.0, "{y}");
+        }
     }
 
     #[test]
-    fn center_is_the_bbox_middle_regardless_of_order_and_sign() {
-        let points = [at(2.0, -4.0), at(-6.0, 8.0), at(0.0, 0.0)];
-        assert_eq!(center_of(points.into_iter()), Some(at(-2.0, 2.0)));
-    }
-
-    #[test]
-    fn origin_projects_to_zero() {
-        let o = at(55.0, 10.0);
-        assert_eq!(Projection::centered_on(o).project(o), [0.0, 0.0]);
-    }
-
-    #[test]
-    fn north_is_positive_y_and_east_is_positive_x() {
-        let projection = Projection::centered_on(at(0.0, 0.0));
-        let [x, y] = projection.project(at(0.001, 0.0));
-        assert!(y > 0.0 && x == 0.0);
-        let [x, y] = projection.project(at(0.0, 0.001));
-        assert!(x > 0.0 && y == 0.0);
-        let [x, _] = projection.project(at(0.0, -0.001));
-        assert!(x < 0.0);
-    }
-
-    #[test]
-    fn one_degree_of_latitude_is_about_111_km() {
-        let [_, y] =
-            Projection::centered_on(at(0.0, 0.0)).project(at(1.0, 0.0));
-        assert!((y - 111_195.0).abs() < 10.0, "{y}");
-    }
-
-    #[test]
-    fn longitude_shrinks_with_latitude() {
-        let equator =
-            Projection::centered_on(at(0.0, 0.0)).project(at(0.0, 1.0))[0];
-        let sixty =
-            Projection::centered_on(at(60.0, 0.0)).project(at(60.0, 1.0))[0];
-        assert!((sixty / equator - 0.5).abs() < 1e-3);
+    fn an_open_ring_drops_only_an_explicit_closing_vertex() {
+        let a = at(0.0, 0.0);
+        let b = at(1.0, 0.0);
+        let c = at(1.0, 1.0);
+        assert_eq!(open_ring(&[]), &[]);
+        assert_eq!(open_ring(&[a]), &[a]);
+        assert_eq!(open_ring(&[a, b, c]), &[a, b, c]);
+        assert_eq!(open_ring(&[a, b, c, a]), &[a, b, c]);
     }
 }

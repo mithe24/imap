@@ -116,5 +116,4 @@ fn shape_of(points: &[(f32, f32)]) -> Vec<Shape> {
 }
 
 mod geometry;
-mod navigation;
 mod routes;

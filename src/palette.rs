@@ -76,3 +76,33 @@ impl Palette {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_color_override_updates_only_its_gpu_slot() {
+        let mut palette = Palette::default();
+        let mut expected = palette.0;
+        palette.set("room", "#aB00Ff").unwrap();
+        expected[Slot::Room as usize] = [171.0 / 255.0, 0.0, 1.0, 1.0];
+        assert_eq!(palette.0, expected);
+    }
+
+    #[test]
+    fn invalid_color_overrides_leave_the_palette_unchanged() {
+        let mut palette = Palette::default();
+        let original = palette.0;
+        for (name, value) in [
+            ("missing", "#112233"),
+            ("room", "112233"),
+            ("room", "#123"),
+            ("room", "#11223344"),
+            ("room", "#12345g"),
+        ] {
+            assert!(palette.set(name, value).is_err());
+            assert_eq!(palette.0, original);
+        }
+    }
+}

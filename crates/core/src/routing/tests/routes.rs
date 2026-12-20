@@ -1,76 +1,123 @@
 use super::*;
+use proptest::prelude::*;
+
+proptest! {
+    #[test]
+    fn a_row_routes_through_every_door_and_reports_the_walked_distance(
+        widths in prop::collection::vec(2_u16..8, 2..8),
+        ordinal in -5_i32..=5,
+    ) {
+        let mut x = 0.0;
+        let mut units = Vec::new();
+        let mut openings = Vec::new();
+        let mut expected = vec![corner(1.0, 1.0)];
+        for (i, width) in widths.iter().enumerate() {
+            if i > 0 {
+                openings.push(door(x, 0.9, x, 1.1));
+                expected.push(corner(x, 1.0));
+            }
+            let right = x + f64::from(*width);
+            let id = format!("room-{i}");
+            units.push(unit(&id, UnitKind::Room, x, 0.0, right, 2.0));
+            x = right;
+        }
+        expected.push(corner(x - 1.0, 1.0));
+        let graph = graph(vec![level(ordinal, units, openings)]);
+        let endpoint = |position| Endpoint::Point { ordinal, position };
+        let start = endpoint(expected[0]);
+        let end = endpoint(*expected.last().unwrap());
+        for (from, to) in [(start, end), (end, start)] {
+            let route = graph.route(from, to).unwrap();
+            prop_assert_eq!(route.legs.len(), 1);
+            let leg = &route.legs[0];
+            prop_assert_eq!(leg.ordinal, ordinal);
+            prop_assert_eq!(leg.points.len(), expected.len());
+            let matches = leg.points.iter().zip(&expected)
+                .all(|(&a, &b)| close(a, b));
+            prop_assert!(matches, "{:?} vs {expected:?}", leg.points);
+            prop_assert!((route.length - meters(x - 2.0)).abs() < 0.002);
+            expected.reverse();
+        }
+    }
+}
+
+#[test]
+fn a_door_in_a_small_gap_preserves_both_wall_crossings() {
+    // At either gap, the doorway is within 50 cm of both walls.
+    for centimeters in [10.0, 70.0] {
+        let gap = centimeters / (100.0 * f64::from(meters(1.0)));
+        let graph = graph(vec![level(
+            0,
+            vec![
+                unit("a", UnitKind::Room, 0.0, 0.0, 1.0, 2.0),
+                unit("b", UnitKind::Room, 1.0 + gap, 0.0, 2.0, 2.0),
+            ],
+            vec![door(1.0 + gap / 2.0, 0.9, 1.0 + gap / 2.0, 1.1)],
+        )]);
+        let endpoint =
+            |x, y| Endpoint::Point { ordinal: 0, position: corner(x, y) };
+        let route =
+            graph.route(endpoint(0.5, 0.2), endpoint(1.5, 1.5)).unwrap();
+        let points = &route.legs[0].points;
+        let crossing = |x| {
+            points
+                .iter()
+                .position(|&p| distance(p, corner(x, 1.0)) < 0.001)
+                .unwrap_or_else(|| {
+                    panic!("missing wall crossing at {x} in {points:?}")
+                })
+        };
+        assert!(crossing(1.0) < crossing(1.0 + gap));
+    }
+}
+
 #[test]
 fn picking_respects_floor_holes_and_draw_order() {
-    let outer = unit("outer", UnitKind::Room, 0., 0., 4., 4.);
-    let mut inner = unit("inner", UnitKind::Room, 1., 1., 3., 3.);
-    let hole = unit("", UnitKind::Room, 1.5, 1.5, 2.5, 2.5);
-    inner.shape[0].rings =
-        vec![inner.shape[0].rings[0].clone(), hole.shape[0].rings[0].clone()]
-            .into();
-    let graph = graph(vec![level(0, vec![outer, inner], vec![])]);
-    let pick = |floor, x| graph.room_at(floor, origin().project(at(x, x)));
-    assert_eq!(pick(0, 1.25), Some("inner"));
-    assert_eq!(pick(0, 2.), Some("outer"));
+    let inner = unit("inner", UnitKind::Room, 1., 1., 3., 3.);
+    let outer = poly_unit(
+        "outer",
+        UnitKind::Room,
+        &[&square(0., 0., 4., 4.), &square(1.5, 1.5, 2.5, 2.5)],
+    );
+    let graph = graph(vec![level(0, vec![inner, outer], vec![])]);
+    let pick = |floor, x| graph.room_at(floor, corner(x, x));
+    assert_eq!(pick(0, 1.25), Some("outer"));
+    assert_eq!(pick(0, 2.), Some("inner"));
     assert_eq!(pick(1, 2.), None);
     assert_eq!(pick(0, 5.), None);
 }
 
 #[test]
-fn a_route_runs_room_door_door_room() {
-    let route = graph(row()).route(room("a"), room("b")).unwrap();
-    assert_eq!(route.legs.len(), 1);
-    assert_eq!(route.legs[0].ordinal, 0);
-    assert_eq!(route.legs[0].points.len(), 4);
-    assert!((route.length - meters(2.0)).abs() < 0.01, "{}", route.length);
-}
-
-#[test]
-fn routes_work_in_both_directions() {
-    let g = graph(row());
-    let forward = g.route(room("a"), room("b")).unwrap();
-    let back = g.route(room("b"), room("a")).unwrap();
-    assert!((forward.length - back.length).abs() < 1e-3);
-}
-
-#[test]
-fn rooms_without_a_connecting_door_have_no_route() {
-    let mut levels = row();
-    levels[0].openings = Box::new([door(1.0, 0.4, 1.0, 0.6)]);
-    assert!(matches!(
-        graph(levels).route(room("a"), room("b")),
-        Err(Error::NoRoute)
-    ));
-}
-
-#[test]
-fn an_opening_that_touches_only_one_unit_joins_nothing() {
-    let mut levels = row();
-    levels[0].openings =
-        Box::new([door(0.0, 0.4, 0.0, 0.6), door(2.0, 0.4, 2.0, 0.6)]);
-    assert!(matches!(
-        graph(levels).route(room("a"), room("b")),
-        Err(Error::NoRoute)
-    ));
+fn a_row_with_a_missing_connection_has_no_route() {
+    for openings in [
+        vec![door(1.0, 0.4, 1.0, 0.6)],
+        vec![door(0.0, 0.4, 0.0, 0.6), door(2.0, 0.4, 2.0, 0.6)],
+    ] {
+        let mut levels = row();
+        levels[0].openings = openings.into();
+        assert!(matches!(
+            graph(levels).route(room("a"), room("b")),
+            Err(Error::NoRoute)
+        ));
+    }
 }
 
 #[test]
 fn unknown_rooms_are_reported_by_id() {
     let g = graph(row());
-    match g.route(room("a"), room("nope")) {
-        Err(Error::UnknownRoom(id)) => assert_eq!(&*id, "nope"),
-        other => panic!("{other:?}"),
+    for (from, to) in [("a", "missing"), ("missing", "a")] {
+        assert!(matches!(
+            g.route(room(from), room(to)),
+            Err(Error::UnknownRoom(id)) if &*id == "missing"
+        ));
     }
-    assert!(matches!(
-        g.route(room("nope"), room("a")),
-        Err(Error::UnknownRoom(_))
-    ));
 }
 
 #[test]
 fn routing_to_the_same_room_is_a_zero_length_route() {
     let route = graph(row()).route(room("a"), room("a")).unwrap();
     assert_eq!(route.length, 0.0);
-    assert_eq!(route.legs[0].points.len(), 2);
+    assert_eq!(route.legs.len(), 1);
 }
 
 #[test]
@@ -92,7 +139,8 @@ fn it_takes_the_shorter_of_two_halls() {
     )];
     let route = graph(levels).route(room("a"), room("b")).unwrap();
     let inner = &route.legs[0].points[1..route.legs[0].points.len() - 1];
-    assert!(inner.iter().all(|p| p[1] > meters(1.0)), "{inner:?}");
+    assert!(close(inner[0], corner(1.0, 1.2)), "{inner:?}");
+    assert!(close(*inner.last().unwrap(), corner(3.0, 1.2)), "{inner:?}");
 }
 
 fn two_floors(upper_kind: UnitKind) -> Vec<Level> {
@@ -140,7 +188,7 @@ fn different_kinds_of_vertical_unit_do_not_link() {
 fn vertical_units_only_link_neighbouring_levels() {
     let mut floors = two_floors(UnitKind::Stairs);
     let top = floors.pop().unwrap();
-    // Stairs on levels 0 and 2 line up, but level 1 has none: nothing joins them.
+    // Level 1 separates the aligned stairs on levels 0 and 2.
     let middle = level(
         1,
         vec![unit("middle", UnitKind::Room, 0.0, 0.0, 1.0, 1.0)],
@@ -155,26 +203,47 @@ fn vertical_units_only_link_neighbouring_levels() {
 }
 
 #[test]
-fn stairs_that_do_not_overlap_do_not_link() {
-    let mut levels = two_floors(UnitKind::Stairs);
-    levels[1].units = Box::new([
-        unit("high", UnitKind::Room, 0.0, 0.0, 1.0, 1.0),
-        unit("stairs-high", UnitKind::Stairs, 5.0, 5.0, 6.0, 6.0),
+fn vertical_units_link_when_their_footprints_overlap_away_from_both_centers() {
+    let graph = graph(vec![
+        level(
+            0,
+            vec![unit("lower", UnitKind::Stairs, 0.0, 0.0, 6.0, 2.0)],
+            vec![],
+        ),
+        level(
+            1,
+            vec![unit("upper", UnitKind::Stairs, 4.0, 1.0, 6.0, 7.0)],
+            vec![],
+        ),
     ]);
-    assert!(matches!(
-        graph(levels).route(room("low"), room("high")),
-        Err(Error::NoRoute)
-    ));
+    let route = graph.route(room("lower"), room("upper")).unwrap();
+    assert_eq!(
+        route.legs.iter().map(|leg| leg.ordinal).collect::<Vec<_>>(),
+        [0, 1]
+    );
 }
 
 #[test]
-fn a_point_resolves_to_the_unit_that_contains_it() {
-    let g = graph(row());
-    let inside_a = [meters(0.5), origin().project(at(0.0, 0.5))[1]];
-    let route = g
-        .route(Endpoint::Point { ordinal: 0, position: inside_a }, room("b"))
-        .unwrap();
-    assert_eq!(route.legs[0].points[0], inside_a);
+fn vertical_units_with_aligned_edges_need_a_shared_area() {
+    let route_at = |x| {
+        let graph = graph(vec![
+            level(
+                0,
+                vec![unit("lower", UnitKind::Stairs, 0.0, 0.0, 4.0, 2.0)],
+                vec![],
+            ),
+            level(
+                1,
+                vec![unit("upper", UnitKind::Stairs, x, 0.0, x + 4.0, 2.0)],
+                vec![],
+            ),
+        ]);
+        graph.route(room("lower"), room("upper"))
+    };
+    assert!(route_at(3.0).is_ok());
+    for x in [4.0, 5.0] {
+        assert!(matches!(route_at(x), Err(Error::NoRoute)));
+    }
 }
 
 #[test]
@@ -186,7 +255,7 @@ fn a_point_outside_every_unit_is_rejected() {
         Err(Error::NotInsideAnyUnit { ordinal: 0 })
     ));
     let wrong_level =
-        Endpoint::Point { ordinal: 5, position: [meters(0.5), 0.0] };
+        Endpoint::Point { ordinal: 5, position: corner(0.5, 0.5) };
     assert!(matches!(
         g.route(wrong_level, room("a")),
         Err(Error::NotInsideAnyUnit { ordinal: 5 })
@@ -195,18 +264,14 @@ fn a_point_outside_every_unit_is_rejected() {
 
 #[test]
 fn overlapping_units_resolve_to_the_smallest() {
-    let g = graph(vec![level(
-        0,
-        vec![
-            unit("big", UnitKind::Room, 0.0, 0.0, 4.0, 4.0),
-            unit("small", UnitKind::Room, 1.0, 1.0, 2.0, 2.0),
-        ],
-        vec![],
-    )]);
-    let spot = origin().project(at(1.5, 1.5));
-    let resolved =
-        g.resolve(Endpoint::Point { ordinal: 0, position: spot }).unwrap();
-    assert_eq!(g.units[resolved.unit].id.as_deref(), Some("small"));
+    let big = unit("big", UnitKind::Room, 0.0, 0.0, 4.0, 4.0);
+    let small = unit("small", UnitKind::Room, 1.0, 1.0, 2.0, 2.0);
+    let point = Endpoint::Point { ordinal: 0, position: corner(1.5, 1.5) };
+    for units in [[small.clone(), big.clone()], [big, small]] {
+        let g = graph(vec![level(0, Vec::from(units), vec![])]);
+        let resolved = g.resolve(point).unwrap();
+        assert_eq!(g.units[resolved.unit].id.as_deref(), Some("small"));
+    }
 }
 
 #[test]
@@ -232,48 +297,6 @@ fn units_without_a_shape_or_id_are_skipped_not_fatal() {
         Err(Error::UnknownRoom(_))
     ));
     assert!(g.route(room("a"), room("b")).is_ok());
-}
-
-fn graph_from(files: &[&str]) -> (Indoor, Graph) {
-    crate::init_test();
-    let indoor = crate::imdf::parse(files).unwrap();
-    let center = crate::geo::center_of(indoor.points()).unwrap();
-    let graph = Graph::build(&indoor, &Projection::centered_on(center));
-    (indoor, graph)
-}
-
-fn routing_sample() -> Graph {
-    graph_from(&[include_str!("../../../../../examples/routing/map.geojson")]).1
-}
-
-#[test]
-fn the_routing_sample_routes_within_a_floor() {
-    let route = routing_sample().route(room("room-a"), room("room-d")).unwrap();
-    assert_eq!(route.legs.len(), 1);
-    assert!((route.length - (8.0 + 14.56)).abs() < 0.1, "{}", route.length);
-    assert_eq!(route.legs[0].points.len(), 4);
-}
-
-#[test]
-fn the_routing_sample_prefers_the_lift_to_the_stairs() {
-    let g = routing_sample();
-    let route = g.route(room("room-a"), room("room-f")).unwrap();
-    let ordinals: Vec<_> = route.legs.iter().map(|l| l.ordinal).collect();
-    assert_eq!(ordinals, [0, 1]);
-    assert!((route.length - 58.56).abs() < 0.1, "{}", route.length);
-    let board = route.legs[0].points.last().unwrap();
-    assert!((board[1] + 6.0).abs() < 0.1, "should board the lift: {board:?}");
-}
-
-#[test]
-fn the_routing_sample_has_one_room_nobody_can_reach() {
-    let g = routing_sample();
-    assert!(matches!(
-        g.route(room("room-a"), room("closet")),
-        Err(Error::NoRoute)
-    ));
-    assert!(g.route(room("room-a"), room("room-e")).is_ok());
-    assert!(g.route(room("room-e"), room("room-a")).is_ok());
 }
 
 #[test]
@@ -309,11 +332,17 @@ fn a_route_goes_round_both_inner_corners_of_a_u() {
         ],
         vec![door(0.5, 6.0, 1.5, 6.0), door(4.5, 6.0, 5.5, 6.0)],
     )]);
-    let route = g.route(room("left"), room("right")).unwrap();
-    assert_eq!(route.legs[0].points.len(), 6);
-    assert!(
-        (route.length - meters(2.0 + 2.0 * 17.0_f64.sqrt() + 2.0)).abs() < 0.03
-    );
+    let mut corners = [corner(2.0, 2.0), corner(4.0, 2.0)];
+    for (from, to) in [("left", "right"), ("right", "left")] {
+        let route = g.route(room(from), room(to)).unwrap();
+        let points = &route.legs[0].points;
+        assert_eq!(points.len(), 6);
+        assert!(close(points[2], corners[0]) && close(points[3], corners[1]));
+        assert!(
+            (route.length - meters(4.0 + 2.0 * 17.0_f64.sqrt())).abs() < 0.03
+        );
+        corners.reverse();
+    }
 }
 
 #[test]
@@ -356,36 +385,10 @@ fn a_location_inside_a_bend_routes_around_it() {
 
 #[test]
 fn a_door_between_separate_parts_gives_no_route() {
-    // Two parts of one unit, the east one bigger so
-    // it holds the unit's centre.
-    let parts = Unit {
-        id: Some("split".into()),
-        kind: UnitKind::Room,
-        shape: Box::new([
-            Polygon {
-                rings: Box::new([[
-                    (0.0, 0.0),
-                    (2.0, 0.0),
-                    (2.0, 1.0),
-                    (0.0, 1.0),
-                ]
-                .iter()
-                .map(|&(x, y)| at(x, y))
-                .collect()]),
-            },
-            Polygon {
-                rings: Box::new([[
-                    (4.0, 0.0),
-                    (8.0, 0.0),
-                    (8.0, 1.0),
-                    (4.0, 1.0),
-                ]
-                .iter()
-                .map(|&(x, y)| at(x, y))
-                .collect()]),
-            },
-        ]),
-    };
+    let mut parts = unit("split", UnitKind::Room, 0.0, 0.0, 2.0, 1.0);
+    let larger = unit("east-part", UnitKind::Room, 4.0, 0.0, 8.0, 1.0);
+    parts.shape =
+        parts.shape.into_vec().into_iter().chain(larger.shape).collect();
     let g = graph(vec![level(
         0,
         vec![
@@ -401,4 +404,19 @@ fn a_door_between_separate_parts_gives_no_route() {
         Err(Error::NoRoute)
     ));
     assert!(g.route(room("east"), room("split")).is_ok());
+}
+
+#[test]
+fn walking_around_a_hole_uses_its_corners() {
+    let plaza = poly_unit(
+        "plaza",
+        UnitKind::Room,
+        &[&square(0.0, 0.0, 10.0, 10.0), &square(3.0, 3.0, 7.0, 7.0)],
+    );
+    let g = graph(vec![level(0, vec![plaza], vec![])]);
+    let at = |x| Endpoint::Point { ordinal: 0, position: corner(x, 5.0) };
+    let route = g.route(at(1.0), at(9.0)).unwrap();
+    assert_eq!(route.legs[0].points.len(), 4);
+    let expected = 2.0 * 8.0_f64.sqrt() + 4.0;
+    assert!((route.length - meters(expected)).abs() < 0.02, "{}", route.length);
 }

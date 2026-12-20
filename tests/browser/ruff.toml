@@ -1,0 +1,4 @@
+line-length = 80
+
+[lint]
+extend-select = ["E501", "I"]

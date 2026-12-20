@@ -35,10 +35,10 @@ struct Geometry {
 
 fn position(value: &Value) -> Option<LatLon> {
     let pair = value.as_array()?;
-    Some(LatLon {
-        lon: pair.first()?.as_f64()?,
-        lat: pair.get(1)?.as_f64()?,
-    })
+    let lon = pair.first()?.as_f64()?;
+    let lat = pair.get(1)?.as_f64()?;
+    ((-180.0..=180.0).contains(&lon) && (-90.0..=90.0).contains(&lat))
+        .then_some(LatLon { lon, lat })
 }
 
 fn items<'a, T>(value: &'a Value, read: impl Fn(&'a Value) -> T) -> Box<[T]> {

@@ -11,41 +11,110 @@ on:
 
 permissions:
   contents: read
-  packages: write
 
 jobs:
-  ci:
-    name: CI
+  formatting:
+    name: Formatting
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy
-          targets: wasm32-unknown-unknown
-
-      - name: Cache Cargo
-        uses: Swatinem/rust-cache@v2
-
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@v31
       - name: Check formatting
-        run: cargo fmt --all -- --check
+        run: nix develop --command cargo fmt --all -- --check
+      - name: Check browser runner style
+        run: |
+          nix develop --command ruff check tests/browser
+          nix develop --command ruff format --check tests/browser
 
+  clippy:
+    name: Clippy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@v31
       - name: Run Clippy
-        run: cargo clippy --all-targets --all-features -- -D warnings
+        run: >-
+          nix develop --command cargo clippy --workspace --locked
+          --all-targets --all-features -- -D warnings
 
-      - name: Run tests
-        run: cargo test --all-features
+  tests:
+    name: Unit and property tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@v31
+      - name: Run workspace tests
+        env:
+          PROPTEST_CASES: "2048"
+        run: >-
+          nix develop --command cargo test --workspace --locked --all-features
 
+  wasm:
+    name: WebAssembly
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@v31
       - name: Check WASM build
-        run: cargo check --target wasm32-unknown-unknown
+        run: >-
+          nix develop --command cargo check --locked
+          --target wasm32-unknown-unknown
+
+  kani:
+    name: Kani proofs
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Verify with Kani
+        uses: model-checking/kani-github-action@v1
+        with:
+          kani-version: "0.68.0"
+          args: >-
+            --workspace --lib --quiet -Z unstable-options
+            --export-json target/kani-results.json
+      - name: Check Kani results
+        run: |
+          jq '.verification_results | {summary, failures: [
+            .results[] | select(.status != "Success") |
+            {harness_id, checks: [
+              .checks[] | select(.status == "Failure") | .description
+            ]}
+          ]}' target/kani-results.json
+          jq -e '.verification_results.summary |
+            .executed > 0 and .executed == .total_harnesses
+            and .successful == .executed
+          ' target/kani-results.json
+
+  browser:
+    name: Browser integration
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@v31
+      - uses: browser-actions/setup-firefox@v1
+      - name: Install GeckoDriver
+        run: |
+          mkdir -p "$RUNNER_TEMP/geckodriver"
+          releases=https://github.com/mozilla/geckodriver/releases
+          version=v0.36.0
+          archive="geckodriver-$version-linux64.tar.gz"
+          curl --fail --location --silent --show-error \
+            "$releases/download/$version/$archive" \
+            -o "$RUNNER_TEMP/$archive"
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP/geckodriver"
+          echo "$RUNNER_TEMP/geckodriver" >> "$GITHUB_PATH"
+      - name: Build WebAssembly package
+        run: >-
+          nix develop --command wasm-pack build --dev --target web -- --locked
+      - name: Run Firefox tests
+        run: >-
+          nix develop --command xvfb-run -a
+          uv run --no-python-downloads tests/browser/run.py
 
   publish:
     name: Publish
-    needs: ci
+    needs: [formatting, clippy, tests, wasm, kani, browser]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
 
@@ -53,47 +122,42 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: wasm32-unknown-unknown
-
-      - name: Cache Cargo
-        uses: Swatinem/rust-cache@v2
-
-      - name: Install wasm-pack
-        uses: jetli/wasm-pack-action@v0.4.0
+      - uses: cachix/install-nix-action@v31
 
       - name: Check tag matches crate version
         run: |
-          crate=$(cargo metadata --no-deps --format-version 1 |
-            jq -r '.packages[] | select(.name == "map-engine") | .version')
+          crate=$(
+            nix develop --command cargo metadata --locked --no-deps \
+              --format-version 1 |
+              jq -r '.packages[] | select(.name == "map-engine") | .version'
+          )
 
           if [ "v$crate" != "$GITHUB_REF_NAME" ]; then
-            echo "tag $GITHUB_REF_NAME does not match Cargo.toml version $crate" >&2
+            echo "tag $GITHUB_REF_NAME does not match crate version $crate" >&2
             exit 1
           fi
 
       - name: Build
         run: |
-          wasm-pack build \
+          nix develop --command wasm-pack build \
             --release \
             --target web \
-            --scope "${GITHUB_REPOSITORY_OWNER,,}"
+            --scope mithe \
+            -- --locked
 
       - name: Setup Node
         uses: actions/setup-node@v7
         with:
-          node-version: 22
-          registry-url: https://npm.pkg.github.com
+          node-version: 24
+          registry-url: https://registry.npmjs.org
 
       - name: Publish
         working-directory: pkg
         run: |
           case "$GITHUB_REF_NAME" in
-            *-*) npm publish --tag next ;;
-            *)   npm publish ;;
+            *-*) npm publish --access public --tag next ;;
+            *)   npm publish --access public ;;
           esac
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 

@@ -20,3 +20,25 @@ impl Press {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn drag_keeps_its_anchor_until_the_threshold_and_then_tracks_moves() {
+        let mut press = Press {
+            pointer: 1,
+            last: [10.0, 20.0],
+            dragging: false,
+            room: None,
+        };
+
+        assert_eq!(press.pan_delta([10.0, 21.0]), None);
+        assert_eq!(press.pan_delta([13.0, 24.0]), None); // Exactly 5 px.
+        assert!(!press.dragging);
+        assert_eq!(press.pan_delta([16.0, 20.0]), Some([6.0, 0.0]));
+        assert_eq!(press.pan_delta([15.0, 22.0]), Some([-1.0, 2.0]));
+        assert_eq!(press.pan_delta([15.0, 22.0]), None);
+    }
+}

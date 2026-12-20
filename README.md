@@ -87,3 +87,34 @@ restore the defaults.
 Map loading, floor selection, and routing can throw. The
 [demo source](index.html) shows how to report routing errors and build floor
 controls from the loaded data.
+
+## Integration tests
+
+Run the public Rust routing integration tests with
+`cargo test --locked -p map-engine-core --test map_routes`.
+The browser suite exercises the public JavaScript API, checks canvas changes
+and pointer events, and loads and routes through both demos.
+On Linux, use Firefox, GeckoDriver, and Xvfb. The Nix shell provides uv,
+Python, and Ruff:
+
+```sh
+nix develop
+wasm-pack build --dev --target web -- --locked
+xvfb-run -a uv run --no-python-downloads tests/browser/run.py
+ruff check tests/browser
+ruff format --check tests/browser
+```
+
+## Formal verification
+
+On x86-64 Linux, run Kani from the pinned Nix shell:
+
+```sh
+nix develop .#verification --command \
+  cargo kani --workspace --lib --output-format terse
+```
+
+The flake pins Kani and its matching Rust nightly. The harnesses live next to
+the functions they check and cover all `f32` zoom requests from a valid zoom,
+predecessor reconstruction for up to four nodes, and line indices for up to
+four vertices in a preallocated buffer with two existing indices.

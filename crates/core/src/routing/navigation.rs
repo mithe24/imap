@@ -11,7 +11,7 @@ impl RoutedUnit {
     pub(super) fn walk(&self, from: Point, to: Point) -> Option<(f32, Via)> {
         let (a, b) = (self.snap(from), self.snap(to));
 
-        let corners = if visible(&self.shape, a, b) {
+        let mut corners = if visible(&self.shape, a, b) {
             Vec::new()
         } else {
             self.detour(a, b)?
@@ -29,6 +29,12 @@ impl RoutedUnit {
                 .sum::<f32>()
             + distance(b, to);
 
+        if a != from {
+            corners.insert(0, a);
+        }
+        if b != to {
+            corners.push(b);
+        }
         Some((length, corners.into()))
     }
 
@@ -78,10 +84,18 @@ impl RoutedUnit {
 }
 
 pub(super) fn walkable(shapes: &[Shape], p: Point) -> bool {
-    contains_any(shapes, p)
-        || shapes
-            .iter()
-            .any(|s| f64::from(boundary_distance(s, p)) <= f64::EPSILON)
+    walkable_wide(shapes, wide(p))
+}
+
+fn wall_tolerance(p: [f64; 2]) -> f64 {
+    // A projected or snapped point is stored at f32 precision.
+    p[0].abs().max(p[1].abs()) * f64::from(f32::EPSILON) + 1e-9
+}
+
+fn walkable_wide(shapes: &[Shape], p: [f64; 2]) -> bool {
+    contains_any_wide(shapes, p)
+        || edges_of(shapes)
+            .any(|(a, b)| segment_distance_wide(p, a, b) <= wall_tolerance(p))
 }
 
 pub(super) fn side(from: Point, to: Point, x: Point) -> f64 {
@@ -92,17 +106,21 @@ pub(super) fn side(from: Point, to: Point, x: Point) -> f64 {
 }
 
 pub(super) fn crosses(p: Point, q: Point, a: Point, b: Point) -> bool {
-    let apart = |x: f64, y: f64| {
-        (x > f64::EPSILON && y < -f64::EPSILON)
-            || (x < -f64::EPSILON && y > f64::EPSILON)
+    let apart = |from, to, u, v| {
+        let x = side(from, to, u);
+        let y = side(from, to, v);
+        let u_tol = wall_tolerance(wide(u));
+        let v_tol = wall_tolerance(wide(v));
+        (x > u_tol && y < -v_tol) || (x < -u_tol && y > v_tol)
     };
-    apart(side(p, q, a), side(p, q, b)) && apart(side(a, b, p), side(a, b, q))
+    apart(p, q, a, b) && apart(a, b, p, q)
 }
 
-pub(super) fn along(p: Point, q: Point, v: Point) -> Option<f32> {
+pub(super) fn along(p: Point, q: Point, v: Point) -> Option<f64> {
+    let on_line = side(p, q, v).abs() <= wall_tolerance(wide(v));
+    let (p, q, v) = (wide(p), wide(q), wide(v));
     let (dx, dy) = (q[0] - p[0], q[1] - p[1]);
     let t = ((v[0] - p[0]) * dx + (v[1] - p[1]) * dy) / (dx * dx + dy * dy);
-    let on_line = f64::from(segment_distance(v, p, q)) <= f64::EPSILON;
     (on_line && t > 0.0 && t < 1.0).then_some(t)
 }
 
@@ -110,21 +128,22 @@ pub(super) fn visible(shapes: &[Shape], p: Point, q: Point) -> bool {
     if f64::from(distance(p, q)) <= f64::EPSILON {
         return true;
     }
-    let mut cuts = vec![0.0_f32, 1.0];
+    let mut cuts = vec![0.0_f64, 1.0];
     for (a, b) in edges_of(shapes) {
         if crosses(p, q, a, b) {
             return false;
         }
         cuts.extend([a, b].into_iter().filter_map(|v| along(p, q, v)));
     }
-    cuts.sort_by(f32::total_cmp);
+    cuts.sort_by(f64::total_cmp);
 
     let length = f64::from(distance(p, q));
+    let (p, q) = (wide(p), wide(q));
     cuts.windows(2)
-        .filter(|w| f64::from(w[1] - w[0]) * length > f64::EPSILON)
+        .filter(|w| (w[1] - w[0]) * length > f64::EPSILON)
         .all(|w| {
             let t = (w[0] + w[1]) / 2.0;
-            walkable(
+            walkable_wide(
                 shapes,
                 [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t],
             )

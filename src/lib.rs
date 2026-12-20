@@ -8,6 +8,8 @@ mod logging;
 mod mesh;
 mod overlay;
 mod palette;
+#[cfg(test)]
+mod shader_tests;
 
 #[cfg(target_arch = "wasm32")]
 mod input;

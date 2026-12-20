@@ -69,26 +69,6 @@ fn assert_close(a: f32, b: f32) {
 }
 
 #[test]
-fn vertex_layout_matches_what_the_shader_expects() {
-    assert_eq!(std::mem::size_of::<Vertex>(), 20);
-}
-
-#[test]
-fn a_square_is_two_triangles_and_the_closing_point_is_dropped() {
-    let batch = filled(&poly(&[&square(0.0, 0.0, S, S)]));
-    assert_eq!(batch.vertices.len(), 4);
-    assert_eq!(batch.indices.len(), 6);
-    assert!(batch.indices.iter().all(|&i| i < 4));
-}
-
-#[test]
-fn winding_direction_does_not_matter() {
-    let mut reversed = square(0.0, 0.0, S, S);
-    reversed.reverse();
-    assert_eq!(filled(&poly(&[&reversed])).indices.len(), 6);
-}
-
-#[test]
 fn concave_shapes_keep_their_exact_area() {
     let l_shape = vec![
         (0.0, 0.0),
@@ -101,20 +81,6 @@ fn concave_shapes_keep_their_exact_area() {
     let batch = filled(&poly(&[&l_shape]));
     assert_eq!(batch.indices.len(), 12);
     assert_close(triangle_area_sum(&batch), projected_area(&l_shape));
-}
-
-#[test]
-fn holes_are_cut_out() {
-    let outer = square(0.0, 0.0, 4.0 * S, 4.0 * S);
-    let hole = square(S, S, 3.0 * S, 3.0 * S);
-    let batch = filled(&poly(&[&outer, &hole]));
-
-    assert_eq!(batch.vertices.len(), 8);
-    assert_eq!(batch.indices.len(), 24);
-    assert_close(
-        triangle_area_sum(&batch),
-        projected_area(&outer) - projected_area(&hole),
-    );
 }
 
 #[test]
@@ -141,43 +107,6 @@ fn a_hole_with_too_few_points_is_ignored() {
     let batch = filled(&poly(&[&outer, &tiny]));
     assert_eq!(batch.vertices.len(), 4);
     assert_eq!(batch.indices.len(), 6);
-}
-
-#[test]
-fn closed_lines_loop_and_open_lines_do_not() {
-    let mut batch = BatchBuilder::default();
-    let points = ring(&square(0.0, 0.0, S, S));
-    batch.line(&points, true, &origin(), Slot::Wall);
-    assert_eq!(batch.vertices.len(), 4);
-    assert_eq!(batch.indices.len(), 8);
-    assert_eq!(&batch.indices[6..], &[3, 0]);
-
-    let mut open = BatchBuilder::default();
-    open.line(&points, false, &origin(), Slot::Wall);
-    assert_eq!(open.vertices.len(), 5);
-    assert_eq!(open.indices.len(), 8);
-}
-
-#[test]
-fn lines_with_too_few_points_do_not_invent_segments() {
-    let origin = origin();
-    let mut batch = BatchBuilder::default();
-    batch.line(&ring(&[]), false, &origin, Slot::Wall);
-    batch.line(&ring(&[(0.0, 0.0)]), false, &origin, Slot::Wall);
-    assert!(batch.indices.is_empty());
-
-    batch.line(&ring(&[(0.0, 0.0), (S, 0.0)]), true, &origin, Slot::Wall);
-    // one segment, no closing edge for a 2-point ring
-    assert_eq!(batch.indices.len(), 2);
-}
-
-#[test]
-fn open_ring_only_drops_a_real_closing_point() {
-    let (a, b, c) = (ll(0.0, 0.0), ll(1.0, 0.0), ll(0.0, 1.0));
-    assert_eq!(open_ring(&[a, b, c, a]).len(), 3);
-    assert_eq!(open_ring(&[a, b, c]).len(), 3);
-    assert_eq!(open_ring(&[a]).len(), 1);
-    assert_eq!(open_ring(&[]).len(), 0);
 }
 
 fn level(
@@ -223,63 +152,137 @@ fn sample() -> Indoor {
 }
 
 #[test]
-fn every_index_points_at_a_real_vertex() {
+fn each_floor_gets_its_outline_footprint_and_unit_colors() {
     let mesh = Mesh::build(&sample(), &origin()).unwrap();
-    for level in mesh.levels.iter() {
-        for batch in [&level.fills, &level.lines] {
-            let count = batch.vertices.len() as u32;
-            assert!(batch.indices.iter().all(|&i| i < count));
-        }
+    let [ground, upper] = mesh.levels.as_ref() else {
+        panic!("expected two floors")
+    };
+    assert_eq!([ground.ordinal, upper.ordinal], [0, 1]);
+    for floor in [ground, upper] {
+        assert!(!floor.fills.indices.is_empty());
+        assert!(
+            floor
+                .lines
+                .vertices
+                .iter()
+                .any(|v| v.color == Slot::Footprint as u32)
+        );
+    }
+    assert_eq!(ground.fills.vertices[0].color, Slot::Floor as u32);
+    assert!(
+        ground.fills.vertices.iter().any(|v| v.color == Slot::Stairs as u32)
+    );
+}
+
+#[test]
+fn a_map_without_drawable_geometry_is_rejected() {
+    for floors in [
+        vec![],
+        vec![level(0, &[], vec![], vec![])],
+        vec![level(0, &[], vec![], vec![ring(&[(0.0, 0.0)])])],
+    ] {
+        let map = indoor(floors, vec![]);
+        assert!(matches!(Mesh::build(&map, &origin()), Err(Error::EmptyMap)));
     }
 }
 
 #[test]
-fn levels_keep_their_order_and_each_gets_the_footprint() {
-    let mesh = Mesh::build(&sample(), &origin()).unwrap();
-    let ordinals: Vec<_> = mesh.levels.iter().map(|l| l.ordinal).collect();
-    assert_eq!(ordinals, [0, 1]);
-    // Level 1 has no units or openings, yet still shows the
-    // building outline.
-    assert!(!mesh.levels[1].lines.indices.is_empty());
-    assert!(!mesh.levels[1].fills.indices.is_empty());
-}
-
-#[test]
-fn bounds_cover_all_levels_and_are_centered_on_the_origin() {
-    let mesh = Mesh::build(&sample(), &origin()).unwrap();
-    let [w, h] = mesh.bounds.size();
-    assert_close(w, 2.0 * origin().project(ll(2.0 * S, 0.0))[0]);
-    assert_close(h, 2.0 * origin().project(ll(0.0, S))[1]);
-    let [cx, cy] = mesh.bounds.center();
-    assert!(cx.abs() < 1e-3 && cy.abs() < 1e-3);
-}
-
-#[test]
-fn units_are_colored_by_kind_over_a_floor_colored_base() {
-    let mesh = Mesh::build(&sample(), &origin()).unwrap();
-    let colors: Vec<_> =
-        mesh.levels[0].fills.vertices.iter().map(|v| v.color).collect();
-    assert!(colors.contains(&(Slot::Floor as u32)));
-    assert!(colors.contains(&(Slot::Stairs as u32)));
-}
-
-#[test]
-fn a_level_with_only_openings_has_lines_but_no_fills() {
-    let only_door = indoor(
-        vec![level(0, &[], vec![], vec![ring(&[(0.0, 0.0), (S, 0.0)])])],
+fn bounds_use_only_vertices_referenced_by_indices_across_floors() {
+    // Collinear outline vertices survive tessellation without any triangles.
+    let flat = poly(&[[
+        (100.0 * S, 100.0 * S),
+        (101.0 * S, 100.0 * S),
+        (102.0 * S, 100.0 * S),
+    ]]);
+    let map = indoor(
+        vec![
+            level(0, &[flat], vec![], vec![ring(&[(0.0, 0.0), (S, S)])]),
+            level(1, &[], vec![], vec![ring(&[(-S, -S), (0.0, 0.0)])]),
+        ],
         vec![],
     );
-    let mesh = Mesh::build(&only_door, &origin()).unwrap();
+    let projection = origin();
+    let mesh = Mesh::build(&map, &projection).unwrap();
+    assert_eq!(mesh.levels[0].fills.vertices.len(), 3);
     assert!(mesh.levels[0].fills.indices.is_empty());
-    assert_eq!(mesh.levels[0].lines.indices.len(), 2);
+    assert_eq!(mesh.levels[1].lines.indices.len(), 2);
+    assert_eq!(mesh.bounds.min, projection.project(ll(-S, -S)));
+    assert_eq!(mesh.bounds.max, projection.project(ll(S, S)));
 }
 
 #[test]
-fn nothing_to_draw_is_an_error() {
-    let empty = indoor(vec![level(0, &[], vec![], vec![])], vec![]);
-    assert!(matches!(Mesh::build(&empty, &origin()), Err(Error::EmptyMap)));
-    assert!(matches!(
-        Mesh::build(&indoor(vec![], vec![]), &origin()),
-        Err(Error::EmptyMap)
-    ));
+fn facility_symbol_anchor_stays_out_of_the_hole() {
+    let outer = square(0.0, 0.0, 6.0 * S, 6.0 * S);
+    let hole = square(S, S, 5.0 * S, 5.0 * S);
+    let mut batch = BatchBuilder::default();
+    batch.fill(&poly(&[&outer, &hole]), &origin(), Slot::Restroom);
+    let a = batch.vertices[0];
+    let b = batch.vertices[1];
+    let radius =
+        (b.position[0] - a.position[0]) / (b.symbol_uv[0] - a.symbol_uv[0]);
+    let center = std::array::from_fn::<_, 2, _>(|i| {
+        a.position[i] - a.symbol_uv[i] * radius
+    });
+    let extent = origin().project(ll(6.0 * S, 6.0 * S));
+    let near = origin().project(ll(S, S));
+    let far = origin().project(ll(5.0 * S, 5.0 * S));
+    assert!(center.iter().zip(extent).all(|(&c, max)| c > 0.0 && c < max));
+    assert!(
+        !(near[0]..=far[0]).contains(&center[0])
+            || !(near[1]..=far[1]).contains(&center[1])
+    );
+}
+
+#[test]
+fn line_batches_handle_open_closed_and_short_paths() {
+    let projection = origin();
+    let (a, b, c) = (ll(0.0, 0.0), ll(S, 0.0), ll(S, S));
+    let check = |points: &[LatLon],
+                 closed,
+                 vertices: &[LatLon],
+                 indices: &[u32]| {
+        let mut batch = BatchBuilder::default();
+        batch.line(&[b, c], false, &projection, Slot::Wall);
+        batch.line(points, closed, &projection, Slot::Opening);
+        assert_eq!(&batch.indices[..2], &[0, 1]);
+        assert_eq!(&batch.indices[2..], indices, "{points:?}, closed={closed}");
+        let positions =
+            batch.vertices[2..].iter().map(|vertex| vertex.position);
+        assert!(positions.eq(vertices.iter().map(|&p| projection.project(p))));
+    };
+    check(&[a], false, &[], &[]);
+    check(&[a, b, a], true, &[a, b], &[2, 3]);
+    check(&[a, b, c, a], false, &[a, b, c, a], &[2, 3, 3, 4, 4, 5]);
+    check(&[a, b, c, a], true, &[a, b, c], &[2, 3, 3, 4, 4, 2]);
+}
+
+#[test]
+fn a_holed_fill_preserves_area_and_batch_offsets_in_either_winding() {
+    let outer = square(0.0, 0.0, 4.0 * S, 5.0 * S);
+    let hole = square(S, S, 3.0 * S, 4.0 * S);
+    let prefix = poly(&[square(-2.0 * S, -2.0 * S, -S, -S)]);
+    let area = projected_area(&outer) - projected_area(&hole);
+    for reverse_outer in [false, true] {
+        for reverse_hole in [false, true] {
+            let (mut outer, mut hole) = (outer.clone(), hole.clone());
+            if reverse_outer {
+                outer.reverse();
+            }
+            if reverse_hole {
+                hole.reverse();
+            }
+            let mut batch = filled(&prefix);
+            let area_before = triangle_area_sum(&batch);
+            let first_index = batch.indices.len();
+            let base = batch.vertices.len() as u32;
+            batch.fill(&poly(&[outer, hole]), &origin(), Slot::Room);
+            assert_eq!(batch.vertices.len(), base as usize + 8);
+            assert!(
+                batch.indices[first_index..]
+                    .iter()
+                    .all(|i| (base..base + 8).contains(i))
+            );
+            assert_close(triangle_area_sum(&batch) - area_before, area);
+        }
+    }
 }

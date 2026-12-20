@@ -27,6 +27,8 @@ pub enum Error {
     RequestDevice(#[from] wgpu::RequestDeviceError),
     #[error("surface validation error while acquiring frame")]
     SurfaceValidation,
+    #[error("surface unavailable after recovery")]
+    SurfaceUnavailable,
     #[error("invalid log level: {0}")]
     InvalidLogLevel(Box<str>),
     #[error("unknown location id `{0}`")]

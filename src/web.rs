@@ -61,7 +61,7 @@ impl MapView {
         )));
         let hooks = Rc::default();
         let listeners = input::attach(&canvas, &window, &state, &hooks)?;
-        state.borrow().redraw();
+        state.borrow_mut().redraw();
 
         Ok(Self { state, hooks, _listeners: listeners })
     }
@@ -278,7 +278,7 @@ impl MapView {
     /// minimum and maximum limits.
     #[wasm_bindgen(js_name = setZoom)]
     pub fn set_zoom(&self, factor: f32) {
-        self.state.borrow_mut().camera.zoom(factor as f32);
+        self.state.borrow_mut().set_zoom(factor);
     }
 }
 

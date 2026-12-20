@@ -1,4 +1,5 @@
 mod batch;
+mod line_indices;
 use batch::BatchBuilder;
 #[cfg(test)]
 mod tests;
@@ -74,10 +75,13 @@ impl Mesh {
 
         let mut vertices = levels
             .iter()
-            .flat_map(|l| {
-                l.fills.vertices.iter().chain(l.lines.vertices.iter())
-            })
-            .map(|v| v.position);
+            .flat_map(|l| [&l.fills, &l.lines])
+            .flat_map(|batch| {
+                batch
+                    .indices
+                    .iter()
+                    .map(|&i| batch.vertices[i as usize].position)
+            });
         let first = vertices.next().ok_or(Error::EmptyMap)?;
         let (min, max) = vertices.fold((first, first), |(min, max), p| {
             (

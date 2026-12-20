@@ -46,11 +46,18 @@ impl State {
         }
     }
 
-    pub fn redraw(&self) {
+    pub fn redraw(&mut self) {
         log::trace!("redrawing level {}", self.level);
-        if let Err(e) = self.renderer.render(&self.camera, self.level) {
+        if let Err(e) =
+            self.renderer.render(&self.camera, self.level, &self.canvas)
+        {
             log::error!("failed to draw level {}: {e}", self.level);
         }
+    }
+
+    pub fn set_zoom(&mut self, factor: f32) {
+        self.camera.zoom(factor);
+        self.redraw();
     }
 
     pub fn resize(&mut self) {

@@ -43,23 +43,17 @@ impl BatchBuilder {
         }
 
         if matches!(color, Slot::Restroom | Slot::Elevator | Slot::Escalator) {
-            let vertices = &mut self.vertices[base as usize..];
-            let mut min = vertices[0].position;
-            let mut max = min;
-            for vertex in vertices.iter() {
-                for axis in 0..2 {
-                    min[axis] = min[axis].min(vertex.position[axis]);
-                    max[axis] = max[axis].max(vertex.position[axis]);
-                }
-            }
-            let bounds = Bounds { min, max };
-            let [w, h] = bounds.size();
-            let radius = (0.36 * w.min(h)).clamp(0.001, 2.0);
-            let center = bounds.center();
-            for vertex in vertices {
-                vertex.symbol_uv = std::array::from_fn(|i| {
-                    (vertex.position[i] - center[i]) / radius
-                });
+            let placement =
+                crate::routing::label_placement(polygon, projection)
+                    .filter(|&(_, clearance)| clearance >= 0.001);
+            for vertex in &mut self.vertices[base as usize..] {
+                vertex.symbol_uv =
+                    placement.map_or([2.0; 2], |(center, clearance)| {
+                        let radius = (0.72 * clearance).min(2.0);
+                        std::array::from_fn(|i| {
+                            (vertex.position[i] - center[i]) / radius
+                        })
+                    });
             }
         }
 
@@ -82,18 +76,24 @@ impl BatchBuilder {
         color: Slot,
     ) {
         let points = if closed { open_ring(points) } else { points };
+        if points.len() < 2 {
+            return;
+        }
+        let Ok(end) =
+            u32::try_from(self.vertices.len().saturating_add(points.len()))
+        else {
+            log::warn!("mesh: skipping line that would exceed the index range");
+            return;
+        };
         let base = self.vertices.len() as u32;
-        let count = points.len() as u32;
+        let count = end - base;
 
         self.vertices.extend(points.iter().map(|&p| Vertex {
             position: projection.project(p),
             color: color as u32,
             symbol_uv: [0.; 2],
         }));
-        self.indices.extend((1..count).flat_map(|i| [base + i - 1, base + i]));
-        if closed && count >= 3 {
-            self.indices.extend([base + count - 1, base]);
-        }
+        line_indices::append(&mut self.indices, base, count, closed);
     }
 
     pub(super) fn finish(self) -> Batch {

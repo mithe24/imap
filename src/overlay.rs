@@ -146,17 +146,6 @@ mod tests {
     }
 
     #[test]
-    fn nothing_to_show_gives_an_empty_overlay() {
-        assert!(build(&[], None, &projection(), &[0], []).is_empty());
-    }
-
-    #[test]
-    fn instance_layouts_match_the_vertex_attributes() {
-        assert_eq!(std::mem::size_of::<Marker>(), 16);
-        assert_eq!(std::mem::size_of::<Segment>(), 24);
-    }
-
-    #[test]
     fn locations_are_grouped_by_level_and_unknown_levels_are_skipped() {
         let locations = [
             location("a", 0),
@@ -173,46 +162,33 @@ mod tests {
     }
 
     #[test]
-    fn a_route_becomes_one_segment_per_hop_on_each_level() {
+    fn route_endpoints_are_on_their_own_floors_and_draw_above_locations() {
         let route = route(vec![
-            leg(0, &[[0.0, 0.0], [1.0, 0.0], [2.0, 0.0]]),
-            leg(1, &[[2.0, 0.0], [3.0, 0.0]]),
-        ]);
-        let overlay = build(&[], Some(&route), &projection(), &[0, 1], []);
-
-        assert_eq!(overlay[0].segments.len(), 2);
-        assert_eq!(overlay[1].segments.len(), 1);
-        assert_eq!(overlay[0].segments[1].a, [1.0, 0.0]);
-        assert_eq!(overlay[0].segments[1].b, [2.0, 0.0]);
-    }
-
-    #[test]
-    fn start_and_end_markers_sit_on_the_first_and_last_leg() {
-        let route = route(vec![
-            leg(0, &[[0.0, 0.0], [1.0, 0.0]]),
+            leg(0, &[[1.0, 0.0], [2.0, 0.0]]),
             leg(1, &[[5.0, 5.0], [6.0, 6.0]]),
         ]);
-        let overlay = build(&[], Some(&route), &projection(), &[0, 1], []);
-
-        assert_eq!(overlay[0].markers.len(), 1);
-        assert_eq!(overlay[0].markers[0].color, Slot::Start as u32);
-        assert_eq!(overlay[0].markers[0].position, [0.0, 0.0]);
-        assert_eq!(overlay[1].markers.len(), 1);
-        assert_eq!(overlay[1].markers[0].color, Slot::End as u32);
-        assert_eq!(overlay[1].markers[0].position, [6.0, 6.0]);
-    }
-
-    #[test]
-    fn route_markers_draw_after_location_markers() {
-        let route = route(vec![leg(0, &[[0.0, 0.0], [1.0, 0.0]])]);
-        let overlay =
-            build(&[location("me", 0)], Some(&route), &projection(), &[0], []);
-        let colors: Vec<_> =
-            overlay[0].markers.iter().map(|m| m.color).collect();
-        assert_eq!(
-            colors,
-            [Slot::Location as u32, Slot::Start as u32, Slot::End as u32]
+        let overlay = build(
+            &[location("me", 0)],
+            Some(&route),
+            &projection(),
+            &[0, 1],
+            [],
         );
+        let markers = |floor: &LevelOverlay| {
+            floor
+                .markers
+                .iter()
+                .map(|m| (m.position, m.color))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            markers(&overlay[0]),
+            [
+                ([0.0, 0.0], Slot::Location as u32),
+                ([1.0, 0.0], Slot::Start as u32)
+            ]
+        );
+        assert_eq!(markers(&overlay[1]), [([6.0, 6.0], Slot::End as u32)]);
     }
 
     #[test]

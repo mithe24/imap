@@ -82,9 +82,10 @@ pub(super) fn ring_centroid(ring: &[Point]) -> Point {
     [(cx / (6.0 * area)) as f32, (cy / (6.0 * area)) as f32]
 }
 
-pub(super) fn ring_contains(ring: &[Point], p: Point) -> bool {
+fn ring_contains(ring: &[Point], p: [f64; 2]) -> bool {
     let mut inside = false;
     for (a, b) in ring.iter().zip(ring.iter().cycle().skip(1)) {
+        let (a, b) = (wide(*a), wide(*b));
         if (a[1] > p[1]) != (b[1] > p[1])
             && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]
         {
@@ -95,6 +96,10 @@ pub(super) fn ring_contains(ring: &[Point], p: Point) -> bool {
 }
 
 pub(super) fn contains(shape: &Shape, p: Point) -> bool {
+    contains_wide(shape, wide(p))
+}
+
+fn contains_wide(shape: &Shape, p: [f64; 2]) -> bool {
     shape.rings.iter().filter(|ring| ring_contains(ring, p)).count() % 2 == 1
 }
 
@@ -102,11 +107,25 @@ pub(super) fn contains_any(shapes: &[Shape], p: Point) -> bool {
     shapes.iter().any(|s| contains(s, p))
 }
 
+pub(super) fn contains_any_wide(shapes: &[Shape], p: [f64; 2]) -> bool {
+    shapes.iter().any(|shape| contains_wide(shape, p))
+}
+
 pub(super) fn segment_distance(p: Point, a: Point, b: Point) -> f32 {
-    distance(p, closest_on_segment(p, a, b))
+    segment_distance_wide(wide(p), a, b) as f32
 }
 
 pub(super) fn closest_on_segment(p: Point, a: Point, b: Point) -> Point {
+    closest_on_segment_wide(wide(p), a, b).map(|value| value as f32)
+}
+
+pub(super) fn segment_distance_wide(p: [f64; 2], a: Point, b: Point) -> f64 {
+    let closest = closest_on_segment_wide(p, a, b);
+    (p[0] - closest[0]).hypot(p[1] - closest[1])
+}
+
+fn closest_on_segment_wide(p: [f64; 2], a: Point, b: Point) -> [f64; 2] {
+    let (a, b) = (wide(a), wide(b));
     let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
     let length_sq = dx * dx + dy * dy;
 

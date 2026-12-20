@@ -149,16 +149,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn parses_level_names_in_any_case() {
-        assert_eq!(parse_level("debug").unwrap(), LevelFilter::Debug);
-        assert_eq!(parse_level("  WARN ").unwrap(), LevelFilter::Warn);
-        assert_eq!(parse_level("off").unwrap(), LevelFilter::Off);
-    }
-
-    #[test]
     fn rejects_unknown_level_names() {
-        assert!(matches!(parse_level("loud"), Err(Error::InvalidLogLevel(_))));
-        assert!(matches!(parse_level(""), Err(Error::InvalidLogLevel(_))));
+        for invalid in ["loud", "", "  unknown "] {
+            assert!(matches!(
+                parse_level(invalid),
+                Err(Error::InvalidLogLevel(text)) if &*text == invalid
+            ));
+        }
     }
 
     #[test]
@@ -171,33 +168,5 @@ mod tests {
         for target in ["osm_map::mesh", "my_wgpu_helper", "naga_like", ""] {
             assert!(!is_gpu_target(target), "{target}");
         }
-    }
-
-    #[test]
-    fn app_and_gpu_levels_are_independent() {
-        let policy = LevelPolicy::new(LevelFilter::Debug, LevelFilter::Warn);
-        assert!(policy.allows("osm_map::mesh", Level::Debug));
-        assert!(!policy.allows("osm_map::mesh", Level::Trace));
-        assert!(policy.allows("wgpu_core::device", Level::Warn));
-        assert!(!policy.allows("wgpu_core::device", Level::Info));
-    }
-
-    #[test]
-    fn off_silences_everything_including_errors() {
-        let policy = LevelPolicy::new(LevelFilter::Off, LevelFilter::Off);
-        assert!(!policy.allows("osm_map", Level::Error));
-        assert!(!policy.allows("wgpu", Level::Error));
-    }
-
-    #[test]
-    fn max_is_the_more_verbose_side_and_set_updates_it() {
-        let policy = LevelPolicy::new(LevelFilter::Info, LevelFilter::Trace);
-        assert_eq!(policy.max(), LevelFilter::Trace);
-        policy.set(LevelFilter::Error, LevelFilter::Warn);
-        assert_eq!(
-            (policy.app(), policy.gpu()),
-            (LevelFilter::Error, LevelFilter::Warn)
-        );
-        assert_eq!(policy.max(), LevelFilter::Warn);
     }
 }

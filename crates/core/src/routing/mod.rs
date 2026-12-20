@@ -1,6 +1,7 @@
 mod build;
 mod geometry;
 mod navigation;
+mod path;
 mod polylabel;
 #[cfg(test)]
 mod tests;
@@ -16,6 +17,21 @@ use crate::geo::open_ring;
 use crate::imdf::{Indoor, Polygon, UnitKind};
 
 pub type Point = [f32; 2];
+
+/// Finds an interior label position and its clearance from the polygon edges.
+pub fn label_placement(
+    polygon: &Polygon,
+    projection: &Projection,
+) -> Option<(Point, f32)> {
+    let shape = project(polygon, projection);
+    if shape.rings.is_empty() || shape_area(&shape) <= 0.0 {
+        return None;
+    }
+    let center = interior_point(std::slice::from_ref(&shape));
+    let clearance = boundary_distance(&shape, center);
+    (clearance > 0.0 && clearance.is_finite() && contains(&shape, center))
+        .then_some((center, clearance))
+}
 
 #[derive(Debug, Clone)]
 pub struct Leg {
@@ -153,16 +169,13 @@ impl Graph {
             return Err(Error::NoRoute);
         }
 
-        let mut chain = vec![end_id];
-        while let Some((before, _)) = &previous[chain[chain.len() - 1]] {
-            chain.push(*before);
-        }
-        chain.reverse();
+        let chain =
+            path::trace(&previous, start_id, end_id).ok_or(Error::NoRoute)?;
 
         let mut stops: Vec<(i32, Point)> =
             vec![(start.ordinal, start.position)];
         let mut ordinal = start.ordinal;
-        for &id in &chain[1..] {
+        for &id in chain.iter().rev().skip(1) {
             if let Some((_, via)) = &previous[id] {
                 stops.extend(via.iter().map(|&corner| (ordinal, corner)));
             }

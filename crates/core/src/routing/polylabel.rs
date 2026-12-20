@@ -77,35 +77,25 @@ pub(super) fn polylabel(shapes: &[Shape], precision: f32) -> Point {
             .map_or([min_x, min_y], |ring| ring[0]);
     }
 
-    let half = size / 2.0;
-    let mut queue = BinaryHeap::new();
-
-    let mut x = min_x;
-    while x < max_x {
-        let mut y = min_y;
-        while y < max_y {
-            queue.push(Cell::new([x + half, y + half], half, shapes));
-            y += size;
-        }
-        x += size;
-    }
-
     let mut best = Cell::new(center_of(shapes), 0.0, shapes);
-
     if best.distance < 0.0
-        && let Some(cell) = queue
-            .iter()
-            .filter(|cell| cell.distance >= 0.0)
-            .max_by(|a, b| a.distance.total_cmp(&b.distance))
+        && let Some((point, _)) = edges_of(shapes).next()
     {
-        best = *cell;
+        best = Cell::new(point, 0.0, shapes);
     }
+
+    // Cover the bounds with one cell. Stepping along the bounds by the short
+    // side can stall when that step rounds away at a large coordinate.
+    let mid = [min_x.midpoint(max_x), min_y.midpoint(max_y)];
+    let half = width.max(height) / 2.0;
+    let mut queue = BinaryHeap::from([Cell::new(mid, half, shapes)]);
+    let clearance_limit = size / 2.0;
 
     while let Some(cell) = queue.pop() {
         if cell.distance > best.distance {
             best = cell;
         }
-        if cell.max - best.distance <= precision {
+        if cell.max.min(clearance_limit) - best.distance <= precision {
             continue;
         }
 

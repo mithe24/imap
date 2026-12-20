@@ -1,0 +1,43 @@
+<!doctype html>
+<style>canvas { display: block; width: 720px; height: 480px }</style>
+<canvas id="map"></canvas>
+<script type="module">
+import init, {
+  initSync,
+  MapView,
+  setLogLevel,
+  start,
+} from "/pkg/map_engine.js";
+
+async function fetchFile(path) {
+  const response = await fetch(path);
+  if (!response.ok) throw new Error(`${path}: ${response.status}`);
+  return response;
+}
+
+try {
+  if (new URLSearchParams(location.search).has("sync")) {
+    const response = await fetchFile("/pkg/map_engine_bg.wasm");
+    initSync({ module: await response.arrayBuffer() });
+  } else {
+    await init();
+  }
+  start();
+  window.setLogLevel = setLogLevel;
+  window.map = await MapView.create(document.querySelector("canvas"));
+  const response = await fetchFile("/examples/routing/map.geojson");
+  window.sample = await response.text();
+  const collection = JSON.parse(sample);
+  window.splitSample = ["unit", "opening", "building", "level"].map((kind) =>
+    JSON.stringify({
+      ...collection,
+      features: collection.features.filter(
+        (feature) => feature.feature_type === kind,
+      ),
+    })
+  );
+  document.body.dataset.result = "ready";
+} catch (error) {
+  document.body.dataset.result = String(error);
+}
+</script>

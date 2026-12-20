@@ -148,5 +148,61 @@ impl Graph {
     }
 }
 fn overlap(a: &RoutedUnit, b: &RoutedUnit) -> bool {
-    contains_any(&a.shape, b.center) || contains_any(&b.shape, a.center)
+    if a.area <= 0.0 || b.area <= 0.0 {
+        return false;
+    }
+
+    let inside = |point, shapes: &[Shape]| {
+        shapes.iter().any(|shape| {
+            contains(shape, point) && boundary_distance(shape, point) > 1e-6
+        })
+    };
+    if inside(a.center, &b.shape)
+        || inside(b.center, &a.shape)
+        || edges_of(&a.shape).any(|(point, _)| inside(point, &b.shape))
+        || edges_of(&b.shape).any(|(point, _)| inside(point, &a.shape))
+    {
+        return true;
+    }
+
+    oriented_edges(&a.shape).any(|(p, q, p_side)| {
+        oriented_edges(&b.shape).any(|(r, s, r_side)| {
+            crosses(p, q, r, s) || (p_side == r_side && shared_edge(p, q, r, s))
+        })
+    })
+}
+
+fn oriented_edges(
+    shapes: &[Shape],
+) -> impl Iterator<Item = (Point, Point, bool)> + '_ {
+    shapes.iter().flat_map(|shape| {
+        shape.rings.iter().enumerate().flat_map(|(i, ring)| {
+            let orientation = cross_sum(ring);
+            ring.iter().zip(ring.iter().cycle().skip(1)).filter_map(
+                move |(&a, &b)| {
+                    if orientation == 0.0 || a == b {
+                        return None;
+                    }
+                    let forward = a[0] < b[0] || (a[0] == b[0] && a[1] < b[1]);
+                    let interior_left = (orientation > 0.0) == (i == 0);
+                    Some(if forward {
+                        (a, b, interior_left)
+                    } else {
+                        (b, a, !interior_left)
+                    })
+                },
+            )
+        })
+    })
+}
+
+// Inputs point in the same canonical direction. Shared boundaries only
+// enclose shared area when both floors have interior on the same side.
+fn shared_edge(a: Point, b: Point, c: Point, d: Point) -> bool {
+    let axis = usize::from((b[0] - a[0]).abs() < (b[1] - a[1]).abs());
+    let (a_min, a_max) = (a[axis].min(b[axis]), a[axis].max(b[axis]));
+    let (b_min, b_max) = (c[axis].min(d[axis]), c[axis].max(d[axis]));
+    a_min.max(b_min) < a_max.min(b_max)
+        && side(a, b, c).abs() <= 1e-6
+        && side(a, b, d).abs() <= 1e-6
 }
